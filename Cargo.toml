@@ -4,6 +4,7 @@ members = [
     "crates/knightfall-cli",
     "crates/knightfall-chess",
     "crates/knightfall-codec",
+    "crates/knightfall-format",
 ]
 resolver = "3"
 

@@ -8,7 +8,9 @@
 | --- | --- | --- |
 | [`crates/knightfall-core`](../../crates/knightfall-core/src/lib.rs) | Shared version and status metadata | Standard library |
 | [`crates/knightfall-chess`](../../crates/knightfall-chess/README.md) | Canonical move ordering, legal replay, and bounded game termination | cozy-chess and its locked type crate |
-| [`crates/knightfall-cli`](../../crates/knightfall-cli/src/main.rs) | Status, version, and help | knightfall-core |
+| [`crates/knightfall-codec`](../../crates/knightfall-codec/README.md) | Deterministic framing and bounded chess replay | knightfall-chess |
+| [`crates/knightfall-format`](../../crates/knightfall-format/README.md) | `.kfdb` header, manifest, footer, verification and safe file publication | knightfall-codec, BLAKE3 |
+| [`crates/knightfall-cli`](../../crates/knightfall-cli/src/main.rs) | Status, version, block commands and `.kfdb` archive commands | knightfall-core, knightfall-codec, knightfall-format |
 
 ## Dependency direction
 

@@ -1,3 +1,42 @@
+# Phase 2A status
+
+The revision-1 `.kfdb` format crate is implemented in draft form. It provides a 40-byte header,
+contiguous canonical game frames, 64-byte manifest entries and a 56-byte footer. It validates
+fixed little-endian fields, revisions, feature flags, reserved bytes, chunk relationships,
+manifest offsets, block contiguity, the header/manifest BLAKE3 digest and recovered chunk digests.
+It can inspect, verify, decode complete archives, decode one chunk and recover byte ranges.
+
+The implementation supports powers-of-two target chunks from 64 KiB through 1 MiB. The wire
+draft permits 64 KiB through 16 MiB, but 2 MiB–16 MiB configurations are rejected by the
+implementation until codec budgets and memory measurements support them. The CLI exposes
+`archive encode`, `inspect`, `verify` and `decode`. Existing output paths are preserved.
+
+GNU stable formatting and warning-denied workspace Clippy pass. Archive tests cover empty
+payloads, 1 byte, chunk boundaries, two-chunk boundaries, partial finals, corruption, trailing
+bytes and no-clobber extraction. Full cross-platform CI, release benchmarks and independent
+Python fixture campaigns remain before a stability claim.
+
+Chess encoding is not encryption. BLAKE3 detects accidental corruption but does not authenticate
+a malicious archive. The current profile is uncompressed and unencrypted.
+
+## Phase 2A 10 MiB local baseline
+
+One repeated-release run encoded and recovered 10 MiB of zero bytes with a 256 KiB target chunk
+size on Windows 10 Pro 64-bit, Rust 1.100.1 GNU, and an Intel Core i3-5005U. The source and
+recovered SHA-256 values matched:
+
+- Payload: 10,485,760 bytes
+- Archive: 45,086,896 bytes
+- Storage amplification: 4.299x
+- 40 chunks
+- Encode: 19.103 seconds
+- Verify: 21.985 seconds
+- Decode: 20.599 seconds
+
+This is a single local zero-data measurement, not a representative throughput guarantee or
+cross-platform benchmark. It does not include memory peak, high-entropy data, filesystem
+synchronization separation or a repeated statistical sample.
+
 # Phase 1E status
 
 Phase 1E adds bounded coverage-guided fuzzing, seeded Rust properties, expanded independent frame comparisons, and targeted performance and memory changes. The binary paths use one game of transient state instead of collecting a second normalized-move representation. The move adapter visits canonical destination buckets in numeric order and reuses its move buffer. Draft codec 1/1 and the existing golden bytes are the comparison contract.
