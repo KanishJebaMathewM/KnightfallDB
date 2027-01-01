@@ -4,7 +4,7 @@
 
 KnightfallDB explores whether files and database records can be stored as sequences of legal chess moves and recovered byte for byte. At each board position, a fixed ordering gives every legal move a number. Choosing a move can represent bits. Replaying the same moves in the same order lets a decoder recover those choices. The project pairs this representation with a planned database and object store so applications can work with rows, files, and versions through familiar interfaces.
 
-**Current state** — The Rust chess adapter and bounded game lifecycle are implemented. The complete byte encoder and decoder, storage engine, API, and Studio are planned. [Verified status](STATUS.md)
+**Current state** — The Rust chess adapter, bounded game lifecycle, and in-memory binary-to-chess codec are implemented. Binary game framing, the storage engine, API, and Studio are planned. [Verified status](STATUS.md)
 
 ## How it works
 
@@ -35,7 +35,7 @@ Encoding can substantially increase storage size and requires CPU work on both r
 
 | Area | Status |
 | --- | --- |
-| Chess encoding engine | **Implemented foundation.** Canonical legal move generation and replay normalize castling and handle en passant and promotions. Exact repetition, an independent halfmove clock, and the bounded experimental termination profile are implemented. Byte encoding and decoding are planned. |
+| Chess encoding engine | **Implemented in memory.** Bounded byte chunks encode to canonical legal moves and decode byte for byte under the experimental termination profile. The codec uses exact repetition and an independent halfmove clock. |
 | Database service | **Planned.** Typed transactional records, constraints, versioned schemas, snapshots, and a bounded read-only SQL interface. |
 | Object storage service | **Planned.** Buckets, resumable uploads, verified downloads, immutable versions, and authorized storage providers. |
 | Parallel processing | **Planned.** Bounded encode/decode workers, ordered streaming, and cancellation. GB-scale support depends on measurements. |
@@ -116,20 +116,24 @@ cargo run --locked -p knightfall-cli -- status
 cargo run --locked -p knightfall-cli -- --version
 ```
 
-The current status command prints the Phase 1A adapter milestone. [STATUS.md](STATUS.md) tracks the subsequent Phase 1B work.
+Run the Phase 1C demonstration to encode and recover a sample, with the generated moves printed in canonical coordinate notation. [Codec guide](crates/knightfall-codec/README.md)
 
-To run both independent reference tests, create and activate a development virtual environment, then run the commands below from the repository root. Use `KNIGHTFALL_TEST_PYTHON` to point the runner at a specific interpreter if needed.
+```sh
+cargo run --locked --release -p knightfall-codec --example round_trip
+```
+
+To run the independent reference tests, create and activate a development virtual environment, then run the commands below from the repository root. Use `KNIGHTFALL_TEST_PYTHON` to point the runner at a specific interpreter if needed.
 
 ```sh
 python -m pip install --require-hashes -r crates/knightfall-chess/fixtures/reference-requirements.txt
-cargo test -p knightfall-chess --locked python_chess_differential -- --ignored --nocapture
+cargo test --workspace --locked python_chess -- --ignored --nocapture
 ```
 
-[Adapter and reference instructions](crates/knightfall-chess/README.md)
+[Adapter reference](crates/knightfall-chess/README.md) ? [Codec fixtures and reference instructions](crates/knightfall-codec/fixtures/README.md)
 
 ## Roadmap and repository structure
 
-**Next milestone: Phase 1C.** Verify rank mapping, bounded framing, and exact byte recovery with independent fixtures. Later phases cover the archive, durable persistence, streaming, database and object services, API, Studio, and deployment. [Full roadmap](ROADMAP.md)
+**Next milestone: Phase 1D.** Build bounded binary framing after the Phase 1C review and merge. Later phases cover the archive, durable persistence, streaming, database and object services, API, Studio, and deployment. [Full roadmap](ROADMAP.md)
 
 ```text
 crates/      Rust workspace and planned engine boundaries
@@ -147,7 +151,7 @@ scripts/    Contributor automation plans
 assets/     Asset and branding guidance
 ```
 
-Only `knightfall-core`, `knightfall-chess`, and `knightfall-cli` build today. [Complete component inventory](docs/architecture/repository-map.md)
+The workspace builds `knightfall-core`, `knightfall-chess`, `knightfall-codec`, and `knightfall-cli`. [Complete component inventory](docs/architecture/repository-map.md)
 
 ## Contributing
 

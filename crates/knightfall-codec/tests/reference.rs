@@ -1,0 +1,171 @@
+use std::{
+    io::Write,
+    path::Path,
+    process::{Command, Stdio},
+};
+
+use knightfall_chess::Position;
+use knightfall_codec::{CodecLimits, EncodedChunk, NormalizedMove, decode_chunk, encode_chunk};
+
+fn bytes(hex: &str) -> Vec<u8> {
+    assert_eq!(hex.len() % 2, 0);
+    hex.as_bytes()
+        .chunks_exact(2)
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+        .collect()
+}
+
+fn parse_move(uci: &str) -> NormalizedMove {
+    let uci = uci.as_bytes();
+    let square = |file: u8, rank: u8| (rank - b'1') * 8 + (file - b'a');
+    let promotion = uci.get(4).map_or(0, |code| {
+        b" nbrq"
+            .iter()
+            .position(|candidate| candidate == code)
+            .unwrap() as u8
+    });
+    NormalizedMove::try_new(square(uci[0], uci[1]), square(uci[2], uci[3]), promotion).unwrap()
+}
+
+fn move_text(mv: NormalizedMove) -> String {
+    let (from, to, promotion) = mv.components();
+    let mut result = String::new();
+    for square in [from, to] {
+        result.push(char::from(b'a' + square % 8));
+        result.push(char::from(b'1' + square / 8));
+    }
+    if promotion != 0 {
+        result.push(char::from(b" nbrq"[usize::from(promotion)]));
+    }
+    result
+}
+
+fn compare(line: &str, limits: &CodecLimits) -> String {
+    let fields: Vec<_> = line.split('|').collect();
+    assert_eq!(fields.len(), 9);
+    let payload = bytes(fields[0]);
+    let expected = bytes(fields[7]);
+    let games = if fields[8].is_empty() {
+        Vec::new()
+    } else {
+        fields[8]
+            .split('/')
+            .map(|game| game.split_whitespace().map(parse_move).collect())
+            .collect()
+    };
+    let reference = EncodedChunk {
+        codec_id: fields[1].parse().unwrap(),
+        revision: fields[2].parse().unwrap(),
+        termination_profile: fields[3].into(),
+        payload_len: payload.len(),
+        games,
+    };
+    let rust = encode_chunk(&payload, limits).unwrap();
+    assert_eq!(rust, reference, "payload {}", fields[0]);
+    assert_eq!(decode_chunk(&reference, limits).unwrap(), expected);
+    assert_eq!(expected, payload);
+    let mut capacity = 0;
+    let mut forced = 0;
+    for moves in &rust.games {
+        let mut board = Position::initial();
+        for &mv in moves {
+            let count = board.legal_moves().unwrap().len();
+            capacity += count.ilog2() as usize;
+            forced += usize::from(count == 1);
+            board.play(mv).unwrap();
+        }
+    }
+    assert_eq!(payload.len() * 8, fields[4].parse::<usize>().unwrap());
+    assert_eq!(
+        capacity - payload.len() * 8,
+        fields[5].parse::<usize>().unwrap()
+    );
+    assert_eq!(forced, fields[6].parse::<usize>().unwrap());
+    let serialized_games = rust
+        .games
+        .iter()
+        .map(|moves| {
+            moves
+                .iter()
+                .copied()
+                .map(move_text)
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect::<Vec<_>>()
+        .join("/");
+    format!("{}|{serialized_games}\n", fields[0])
+}
+
+#[test]
+fn draft_golden_chunks() {
+    let limits = CodecLimits::default();
+    for line in include_str!("../fixtures/draft-codec-v1.txt")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+    {
+        compare(line, &limits);
+    }
+}
+
+#[test]
+#[ignore = "requires the pinned external python-chess reference"]
+fn python_chess_codec_differential() {
+    let python = std::env::var_os("KNIGHTFALL_TEST_PYTHON").unwrap_or_else(|| "python".into());
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/reference_codec.py");
+    let emitted = Command::new(&python)
+        .arg(&script)
+        .arg("emit")
+        .output()
+        .unwrap();
+    assert!(
+        emitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&emitted.stderr)
+    );
+    let limits = CodecLimits::default();
+    let mut verified = Command::new(&python)
+        .arg(script)
+        .arg("verify")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .unwrap();
+    let mut stdin = verified.stdin.take().unwrap();
+    let mut cases = 0;
+    let mut plies = 0;
+    let mut forced = 0;
+    let mut games = 0;
+    for line in std::str::from_utf8(&emitted.stdout).unwrap().lines() {
+        let record = compare(line, &limits);
+        stdin.write_all(record.as_bytes()).unwrap();
+        cases += 1;
+        let (metadata, history) = line.rsplit_once('|').unwrap();
+        forced += metadata
+            .split('|')
+            .nth(6)
+            .unwrap()
+            .parse::<usize>()
+            .unwrap();
+        if !history.is_empty() {
+            games += history.split('/').count();
+            plies += history.split('/').flat_map(str::split_whitespace).count();
+        }
+    }
+    drop(stdin);
+    let verified = verified.wait_with_output().unwrap();
+    assert!(verified.status.success());
+    assert_eq!(
+        String::from_utf8(verified.stdout)
+            .unwrap()
+            .trim()
+            .parse::<usize>()
+            .unwrap(),
+        cases
+    );
+    assert_eq!(cases, 331);
+    println!(
+        "Verified {cases} payloads in both directions across {games} games and {plies} plies ({forced} forced)"
+    );
+}
