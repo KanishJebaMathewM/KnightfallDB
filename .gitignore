@@ -1,0 +1,9 @@
+/target/
+.env
+.env.*
+*.pem
+*.key
+*.kfdb
+*.pgn
+!/tests/fixtures/**/*.kfdb
+!/tests/fixtures/**/*.pgn

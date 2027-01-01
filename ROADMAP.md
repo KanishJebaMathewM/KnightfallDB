@@ -1,0 +1,19 @@
+# Roadmap
+
+Every phase depends on the previous phase unless stated otherwise. A phase is complete after its acceptance gate succeeds and results are recorded in STATUS.
+
+| Phase | Deliverable | Acceptance gate and open risk |
+| --- | --- | --- |
+| 0 Foundation | Workspace, documentation, security design, CI, publication branch | Build/test and review the scaffold. Draft formats may still change. |
+| 1 Deterministic codec | Legal move adapter, canonical ranks, bounded game replay and chunk framing | Golden fixtures, property tests and adversarial rejections. Resolve or explicitly version dead-position behavior. Independent decoder validation plan. |
+| 2 Container and persistence | Portable archives, checksums, compression and encrypted profile work, redb, local object receipts | Recover byte-identical data after injected failures and restart. Run 10 MiB baseline; remaining risk is provider durability. |
+| 3 Streaming and parallelism | Bounded worker queues, resumable jobs, ordered decode, quotas and progress | Measure exact recovery and memory at 100 MiB and 1 GiB. Diagnose stalls, cancellation and output amplification. |
+| 4 Embedded database | Catalog, constraints, CRUD, indexes, schema migrations and record versions | Verify atomic constraints, conflict behavior, recovery and migration across schema versions. Limit supported SQL/data types. |
+| 5 Query engine | DataFusion/Arrow provider, bounded read-only SELECT, filters, projections, aggregates and joins | Differential reference tests, snapshot consistency, cancellation, and resource/admission tests. Pushdown correctness gates optimization. |
+| 6 Object storage | Buckets, multipart sessions, versioned manifests, streaming and range research | Resume safely, enforce quotas, verify versioned byte-identical reads and reclaim after disconnects. S3 compatibility deferred. |
+| 7 Developer API | Axum, versioned OpenAPI, principals, OIDC, scopes, keys, isolation, rate limiting | Contract tests, negative cross-tenant tests, idempotency and key revocation verification. No public production before review. |
+| 8 Studio and SDKs | SvelteKit, editor, explorer, jobs, analytics, visualization, SDKs and CLI | Exercise end-to-end developer flows, accessibility and data-access controls for visualization. |
+| 9 Advanced research | Hybrid tier, history, snapshots, backups, WASM, alternate codecs and providers | Compare measured benefit with pure mode, demonstrate restore and compatibility. Test 10 GiB and consider 100 GiB only if resource budgets justify. |
+| 10 Hardening | Fuzz, load and durability testing, cross-platform CI, security review, compatibility and operations | Verified backup restore, independent format compatibility, threat-model review and reproducible benchmarks before release. |
+
+See the [issue plan](docs/development/backlog.md) for reviewable work and [benchmarks](docs/benchmarks/methodology.md) for the experiment protocol.

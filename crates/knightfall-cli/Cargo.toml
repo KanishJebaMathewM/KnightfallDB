@@ -1,0 +1,18 @@
+[package]
+name = "knightfall-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "knightfall"
+path = "src/main.rs"
+
+[dependencies]
+knightfall-core = { path = "../knightfall-core" }
+
+[lints]
+workspace = true
