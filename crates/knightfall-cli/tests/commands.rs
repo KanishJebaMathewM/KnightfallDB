@@ -101,3 +101,86 @@ fn binary_block_file_round_trip_and_no_clobber() {
     assert!(!decode("5").status.success());
     assert_eq!(fs::read(&output).unwrap(), data);
 }
+
+#[test]
+fn archive_round_trip_inspection_and_no_clobber() {
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = std::env::temp_dir().join(format!("knightfall-archive-cli-{unique}",));
+
+    fs::create_dir(&root).unwrap();
+    struct Cleanup(std::path::PathBuf);
+    impl Drop for Cleanup {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+    let _cleanup = Cleanup(root.clone());
+
+    let input = root.join("input.bin");
+    let archive = root.join("payload.kfdb");
+    let recovered = root.join("recovered.bin");
+    let data = b"Hello KnightfallDB archive!";
+    fs::write(&input, data).unwrap();
+    let cli = env!("CARGO_BIN_EXE_knightfall");
+
+    let encode = Command::new(cli)
+        .args(["archive", "encode"])
+        .arg(&input)
+        .arg(&archive)
+        .args(["--chunk-size", "65536"])
+        .output()
+        .unwrap();
+    assert!(encode.status.success());
+    assert!(archive.is_file());
+
+    let inspect = Command::new(cli)
+        .args(["archive", "inspect"])
+        .arg(&archive)
+        .output()
+        .unwrap();
+    assert!(inspect.status.success());
+    let inspection = String::from_utf8(inspect.stdout).unwrap();
+    assert!(inspection.contains("Container revision: 1"));
+    assert!(inspection.contains("Codec ID: 1"));
+    assert!(inspection.contains("Integrity verification status: not verified"));
+
+    let verify = Command::new(cli)
+        .args(["archive", "verify"])
+        .arg(&archive)
+        .output()
+        .unwrap();
+    assert!(verify.status.success());
+    let verification = String::from_utf8(verify.stdout).unwrap();
+    assert!(verification.contains("Verified archive"));
+
+    let decode = Command::new(cli)
+        .args(["archive", "decode"])
+        .arg(&archive)
+        .arg(&recovered)
+        .output()
+        .unwrap();
+    assert!(decode.status.success());
+    assert_eq!(fs::read(&recovered).unwrap(), data);
+
+    let archive_bytes = fs::read(&archive).unwrap();
+    assert!(
+        !Command::new(cli)
+            .args(["archive", "encode"])
+            .arg(&input)
+            .arg(&archive)
+            .args(["--chunk-size", "65536"])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert_eq!(fs::read(&archive).unwrap(), archive_bytes);
+}

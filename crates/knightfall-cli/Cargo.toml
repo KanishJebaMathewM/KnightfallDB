@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 knightfall-codec = { path = "../knightfall-codec" }
 knightfall-core = { path = "../knightfall-core" }
+knightfall-format = { path = "../knightfall-format" }
 
 [lints]
 workspace = true

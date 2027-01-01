@@ -4,7 +4,7 @@
 
 KnightfallDB explores whether files and database records can be stored as sequences of legal chess moves and recovered byte for byte. At each board position, a fixed ordering gives every legal move a number. Choosing a move can represent bits. Replaying the same moves in the same order lets a decoder recover those choices. The project pairs this representation with a planned database and object store so applications can work with rows, files, and versions through familiar interfaces.
 
-**Current state** — The Rust chess adapter, bounded game lifecycle, and binary-to-chess codec are implemented. The CLI can save and recover bounded draft game blocks. The archive storage engine, API, and Studio are planned. [Verified status](STATUS.md)
+**Current state** — The Rust chess adapter, bounded game lifecycle, and binary-to-chess codec are implemented. The CLI can save and recover bounded draft game blocks and revision-1 `.kfdb` archives. The archive storage engine is in draft; database API, object storage, and Studio remain planned. [Verified status](STATUS.md)
 
 ## How it works
 
@@ -86,7 +86,7 @@ flowchart TB
 | Rayon and Tokio | **Proposed.** Rayon runs CPU-bound chunk work. Tokio handles request and stream orchestration. |
 | Axum and OpenAPI | **Proposed.** Axum supplies the Rust HTTP boundary. OpenAPI makes the versioned contract reviewable and testable across SDKs. |
 | Zstandard | **Proposed.** Compresses suitable payloads before they are protected and chess-encoded. |
-| BLAKE3 | **Proposed.** Supplies digests for detecting archive or chunk corruption. |
+| BLAKE3 | **Integrated in archive revision 1.** Supplies digests for detecting archive or chunk corruption; it is not authentication. |
 | XChaCha20-Poly1305 | **Proposed.** Supplies authenticated encryption for profiles that require confidentiality. |
 | SvelteKit and WebAssembly | **Proposed.** SvelteKit supports Studio. WebAssembly could bring portable replay and inspection to browser tools. |
 
@@ -122,6 +122,19 @@ Run the in-memory demonstration to see the generated coordinate moves, or use `e
 cargo run --locked --release -p knightfall-codec --example round_trip
 ```
 
+Create and recover a bounded local `.kfdb` archive:
+
+```sh
+knightfall archive encode input.bin output.kfdb --chunk-size 262144
+knightfall archive inspect output.kfdb
+knightfall archive verify output.kfdb
+knightfall archive decode output.kfdb recovered.bin
+cmp input.bin recovered.bin
+```
+
+Supported implementation chunk sizes are 64 KiB through 1 MiB. The initial profile is uncompressed,
+unencrypted, and does not authenticate hostile substitutions. See the [archive format](crates/knightfall-format/README.md).
+
 To run the independent reference tests, create and activate a development virtual environment, then run the commands below from the repository root. Use `KNIGHTFALL_TEST_PYTHON` to point the runner at a specific interpreter if needed.
 
 ```sh
@@ -133,7 +146,7 @@ cargo test --workspace --locked python_chess -- --ignored --nocapture
 
 ## Roadmap and repository structure
 
-**Phase 1E** hardens the draft codec with seeded properties, independent frame verification, and bounded fuzzing. The codec still uses the same game-frame bytes. Phase 2 remains gated on review and merge. [Codec compatibility](docs/adr/0018-codec-compatibility-readiness.md) ? [Fuzzing](fuzz/README.md) Later phases cover the archive, durable persistence, streaming, database and object services, API, Studio, and deployment. [Full roadmap](ROADMAP.md)
+**Phase 1E** hardens the draft codec with seeded properties, independent frame verification, and bounded fuzzing. The codec retains the same game-frame bytes. **Phase 2A** implements the revision-1 `.kfdb` archive, structural inspection, semantic verification, chunk range recovery, and safe no-clobber publication. Compression and authenticated encryption remain later work. [Codec compatibility](docs/adr/0018-codec-compatibility-readiness.md) · [Fuzzing](fuzz/README.md) · [Full roadmap](ROADMAP.md)
 
 ```text
 crates/      Rust workspace and planned engine boundaries
@@ -151,7 +164,7 @@ scripts/    Contributor automation plans
 assets/     Asset and branding guidance
 ```
 
-The workspace builds `knightfall-core`, `knightfall-chess`, `knightfall-codec`, and `knightfall-cli`. [Complete component inventory](docs/architecture/repository-map.md)
+The workspace builds `knightfall-core`, `knightfall-chess`, `knightfall-codec`, `knightfall-format`, and `knightfall-cli`. [Complete component inventory](docs/architecture/repository-map.md)
 
 ## Contributing
 

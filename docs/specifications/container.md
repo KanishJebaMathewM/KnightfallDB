@@ -1,5 +1,9 @@
 # Proposed .kfdb container, revision 1
 
+**Implementation status — Draft implementation in Phase 2A.** Rust parsing and bounded file
+publication are implemented for codec 1/1. Structurally valid wire target chunk sizes above the
+implemented 64 KiB–1 MiB operational range are not accepted by the current implementation.
+
 Use an independently versioned container, initially for one byte stream. The implemented [draft game frame](game-framing.md) is the proposed payload block representation. This draft profile specifies an uncompressed, unencrypted archive. Compression, encryption, typed dataset metadata, schema versions, and external references require a defined extension or new revision. A portable archive contains every referenced block.
 
 All unsigned integers are fixed-width little-endian. Byte offsets are absolute from byte zero. There is no implicit padding or alignment. Ranges are half-open. File layout is header, contiguous blocks in logical order, manifest, footer.

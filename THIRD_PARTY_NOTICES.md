@@ -23,3 +23,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## BLAKE3
+
+BLAKE3 is used for `.kfdb` header, manifest and chunk digests. The Rust package is dual-licensed
+under CC0-1.0 and Apache-2.0. The selected Cargo release is pinned in `Cargo.lock`.
