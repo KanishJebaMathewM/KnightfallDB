@@ -31,3 +31,4 @@ jobs:
           "$reference_python" -m pip install --require-hashes -r crates/knightfall-chess/fixtures/reference-requirements.txt
           KNIGHTFALL_TEST_PYTHON="$reference_python" cargo test -p knightfall-chess --locked python_chess_differential -- --ignored --nocapture
           KNIGHTFALL_TEST_PYTHON="$reference_python" cargo test -p knightfall-codec --locked python_chess_codec_differential -- --ignored --nocapture
+          KNIGHTFALL_TEST_PYTHON="$reference_python" cargo test -p knightfall-codec --locked python_chess_frame_differential -- --ignored --nocapture

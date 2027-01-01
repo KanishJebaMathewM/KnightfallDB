@@ -1,8 +1,42 @@
-# Phase 1C status
+# Phase 1D status
+
+The [draft binary game frame](docs/specifications/game-framing.md) is implemented for codec 1/1. The frame stores little-endian game and ply counts and packed normalized move words. The caller supplies the byte length, codec version, and fixed termination profile. The parser checks available frame bytes, structural fields, allocation limits and replay budgets. Public parsing and decoding validate legal and encodable ranks, required game boundaries, final zero padding and full consumption. The CLI writes or reads one bounded block and requires a new output path.
+
+## Verification
+
+Windows GNU with stable Rust 1.100.1 passed formatting, Clippy with warnings denied, all 37 default workspace tests, perft, locked debug and release builds, and all four independent Python reference tests. Rust 1.85.0 passed the locked all-targets workspace check and all 37 default tests. The [hosted CI matrix](https://github.com/KanishJebaMathewM/KnightfallDB/actions/workflows/ci.yml) covers Windows, Linux and macOS, with the independent Python comparison on Linux.
+
+All 65,536 move words were checked. The 20,480 structurally valid words packed back exactly, 32,768 were rejected for bit 15, and 12,288 for promotion codes 5?7. Pinned python-chess 1.11.2 independently matched 331 canonical frames (16,968 serialized bytes) and rejected the 17 shared malformed fixtures. The frame tests also validate lengths, caps, illegal moves, non-encodable ranks, bad boundaries, truncation, padding and trailing bytes through public entry points. Deterministic truncation, single-bit mutations, inserted and removed words, a reordered multi-game frame and 1,024 seeded random buffers exercise rejection or canonical re-encoding for accepted frames. Six [draft binary golden fixtures](crates/knightfall-codec/fixtures/README.md) preserve payloads, move sequences and exact wire bytes.
+
+Reproduce from the repository root. Local Windows validation used `+stable-x86_64-pc-windows-gnu` and `+1.85.0-x86_64-pc-windows-gnu`. See the [development guide](docs/development/guide.md).
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo build --workspace --locked
+cargo build --workspace --release --locked
+cargo test -p knightfall-chess --locked perft -- --nocapture
+cargo test --workspace --locked python_chess -- --ignored --nocapture
+cargo +1.85.0 check --workspace --all-targets --locked
+cargo +1.85.0 test --workspace --locked
+cargo tree --workspace --locked
+cargo run --release --locked -p knightfall-codec --example frame_benchmark
+```
+
+The release [CLI demonstration](crates/knightfall-cli/README.md) encoded the 19-byte `Hello KnightfallDB!` sample into a 74-byte frame, reloaded it, and recovered all 19 bytes. Windows `fc.exe /b` found no differences. The frame contains one game, 34 plies, and 3.895? the original size. [Release measurements](benchmarks/codec/binary-framing.md) verified the size formula and successful file-independent round trips through 1 MiB. At 1 MiB, frames measured 4.300? for zeros and 3.972? for xorshift32 input. These are single-run measurements.
+
+The CLI now links the existing codec crate. The dependency tree introduces no new external packages, and the existing MIT notices and project AGPL-3.0-only license apply.
+
+## Phase 1E handoff
+
+After Phase 1D review and merge, fuzz structure and semantic replay, expand cross-platform fixture coverage, profile before optimizing, and assess the draft compatibility boundary. Keep structural validity and successful replay distinct from corruption detection, authentication, and confidentiality. Strict FIDE dead-position handling, PGN interoperability, and the full archive container remain open.
+
+### Prior work
 
 The [in-memory codec](crates/knightfall-codec/README.md) encodes bounded byte slices into ordered standard-chess games under draft ID 1, revision 1. Replay recovers the bytes from legal move ranks. It validates empty input, forced moves, resets at terminal outcomes, final padding, and complete payload consumption. Resource controls bound payload lengths, game and move totals, logical representation size and decode work. The codec uses the existing chess adapter and introduces no external dependencies.
 
-## Verification
+### Phase 1C validation
 
 Windows GNU with stable Rust 1.100.1 passed formatting, warning-free Clippy, the locked debug and release workspace builds, and 30 default tests. The separately invoked perft test passed. Rust 1.85.0 passed the locked all-targets workspace check and all eight default codec tests. The three independent suites passed with pinned python-chess 1.11.2. The new suite matched and replayed 331 payloads in both directions across 342 games and 7,480 plies, including 23 forced plies. Six [draft fixtures](crates/knightfall-codec/fixtures/README.md) cover empty, single-byte, padded, binary, text and multi-game round trips. Public decode tests reject illegal moves, non-encodable ranks, trailing data, premature and missing resets, truncation, nonzero padding, unsupported metadata and exhausted budgets.
 
@@ -23,12 +57,6 @@ cargo run --locked --release -p knightfall-codec --example round_trip -- --bench
 ```
 
 The demonstration recovered all 19 bytes of `Hello KnightfallDB!` from one game with 34 plies. The [release measurements](benchmarks/codec/README.md) include generated payloads through 1 MiB. The hosted Windows, Linux and macOS matrix and the Linux Python reference step track results on [GitHub Actions](https://github.com/KanishJebaMathewM/KnightfallDB/actions/workflows/ci.yml).
-
-## Phase 1D handoff
-
-After Phase 1C review and merge, use the [draft binary layout](docs/specifications/chess-codec.md) to serialize the existing moves and validate bounded binary parsing through the same semantic replay. Keep the payload length and codec metadata in caller-supplied context. Independently verify frame bytes, validate all move words, add malformed-frame coverage, and measure actual serialized size. Phase 1E owns the compatibility gate. The complete archive container, strict FIDE adjudication, PGN interoperability and storage services remain planned.
-
-## Prior verification
 
 The standard-chess adapter now supports [bounded game replay](docs/specifications/game-lifecycle.md). It tracks canonical move history, exact repetition and an independent halfmove clock, and preserves state on rejection. The draft profile ends games on mate, stalemate, proven deadness for three elementary material classes, fivefold repetition or 150 halfmoves. Its 256-ply limit also ends replay administratively. See [ADR 17](docs/adr/0017-dead-position-termination.md) for the proof and unresolved FIDE dead-position cases.
 

@@ -28,6 +28,7 @@ dependencies = [
 name = "knightfall-cli"
 version = "0.0.0"
 dependencies = [
+ "knightfall-codec",
  "knightfall-core",
 ]
 

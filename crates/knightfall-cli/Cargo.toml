@@ -12,6 +12,7 @@ name = "knightfall"
 path = "src/main.rs"
 
 [dependencies]
+knightfall-codec = { path = "../knightfall-codec" }
 knightfall-core = { path = "../knightfall-core" }
 
 [lints]

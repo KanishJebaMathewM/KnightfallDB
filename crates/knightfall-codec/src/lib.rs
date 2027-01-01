@@ -7,6 +7,12 @@ use knightfall_chess::{Game, GameError, GameOutcome, MoveError, TerminationProfi
 pub use knightfall_chess::NormalizedMove;
 
 mod bits;
+mod frame;
+
+pub use frame::{
+    CodecContext, FrameError, decode_binary, encode_binary, pack_move_word, parse_frame,
+    serialize_frame, unpack_move_word,
+};
 
 use bits::{Reader, Writer, bit_len};
 
@@ -32,6 +38,10 @@ pub struct CodecLimits {
     pub max_output_bytes: usize,
     pub max_games: usize,
     pub max_moves: usize,
+    /// Maximum input or serialized binary frame bytes.
+    pub max_frame_bytes: usize,
+    /// Operational framing cap, subject to the fixed codec maximum of 256 plies.
+    pub max_plies_per_game: usize,
     /// Logical game-vector headers plus move elements, using their native Rust sizes.
     pub max_encoded_bytes: usize,
     /// Maximum number of replay plies, including forced moves.
@@ -45,6 +55,8 @@ impl Default for CodecLimits {
             max_output_bytes: 1024 * 1024,
             max_games: 256 * 1024,
             max_moves: 4 * 1024 * 1024,
+            max_frame_bytes: 16 * 1024 * 1024,
+            max_plies_per_game: usize::from(GAME_PLY_LIMIT),
             max_encoded_bytes: 32 * 1024 * 1024,
             max_decode_work: 4 * 1024 * 1024,
         }
@@ -58,6 +70,8 @@ pub enum Resource {
     Games,
     Moves,
     EncodedBytes,
+    FrameBytes,
+    PliesPerGame,
     DecodeWork,
 }
 
@@ -79,6 +93,7 @@ pub enum CodecError {
     AllocationFailed,
     InternalInvariant,
     Chess(GameError),
+    Frame(FrameError),
 }
 
 impl fmt::Display for CodecError {
@@ -108,6 +123,7 @@ impl fmt::Display for CodecError {
             Self::AllocationFailed => f.write_str("codec buffer allocation failed"),
             Self::InternalInvariant => f.write_str("codec invariant violated"),
             Self::Chess(error) => error.fmt(f),
+            Self::Frame(error) => error.fmt(f),
         }
     }
 }
@@ -117,6 +133,7 @@ impl Error for CodecError {
         match self {
             Self::InvalidMove(error) => Some(error),
             Self::Chess(error) => Some(error),
+            Self::Frame(error) => Some(error),
             _ => None,
         }
     }
@@ -229,20 +246,15 @@ pub fn encode_chunk(input: &[u8], limits: &CodecLimits) -> Result<EncodedChunk, 
 
 /// Replays and validates a chunk, returning bytes only after complete canonical recovery.
 pub fn decode_chunk(chunk: &EncodedChunk, limits: &CodecLimits) -> Result<Vec<u8>, CodecError> {
-    if chunk.codec_id != CODEC_ID {
-        return Err(CodecError::UnsupportedCodec(chunk.codec_id));
-    }
-    if chunk.revision != CODEC_REVISION {
-        return Err(CodecError::UnsupportedRevision(chunk.revision));
-    }
-    if chunk.termination_profile != TERMINATION_PROFILE {
-        return Err(CodecError::UnsupportedProfile);
-    }
-    limit(
-        chunk.payload_len,
-        limits.max_output_bytes,
-        Resource::OutputBytes,
-    )?;
+    replay_chunk(chunk, limits, true)
+}
+
+fn replay_chunk(
+    chunk: &EncodedChunk,
+    limits: &CodecLimits,
+    collect: bool,
+) -> Result<Vec<u8>, CodecError> {
+    CodecContext::from(chunk).validate(limits)?;
     check_size(chunk.games.len(), 0, limits)?;
     if chunk.payload_len == 0 {
         return if chunk.games.is_empty() {
@@ -269,7 +281,7 @@ pub fn decode_chunk(chunk: &EncodedChunk, limits: &CodecLimits) -> Result<Vec<u8
     if expected_bits > multiply(total_moves, bits::MAX_RANK_BITS)? {
         return Err(CodecError::PayloadLengthMismatch);
     }
-    let mut writer = Writer::new(chunk.payload_len)?;
+    let mut writer = Writer::new(chunk.payload_len, collect)?;
     for (game_index, moves) in chunk.games.iter().enumerate() {
         if writer.finished() {
             return Err(CodecError::TrailingData);

@@ -24,9 +24,17 @@ The fixed termination policy and 256-ply limit are compatibility inputs. Each ne
 | Games | 262,144 |
 | Moves | 4,194,304 |
 | Logical encoded bytes | 32 MiB |
+| Binary frame bytes | 16 MiB |
+| Plies per framed game | 256 |
 | Decode work | 4,194,304 replay plies |
 
 Every configured limit must be satisfied. Encoded bytes count one native Rust vector header per game and the normalized move elements. The estimate excludes allocator rounding, unused vector capacity, fixed chunk metadata and the transient chess state. The state is bounded to one game and its legal-move list. Each replay ply, including a forced move, costs one work unit. Decoding checks counts and a conservative bit-capacity bound before reserving the output buffer. It returns typed errors without partial output. Default limits are per operation and are not throughput or supported dataset-size guarantees.
+
+## Binary frames
+
+`encode_binary` encodes and serializes an input slice. `serialize_frame` validates and serializes a caller-supplied chunk. `parse_frame` checks the wire layout and replays the games before returning the in-memory chunk. `decode_binary` checks the same structure and returns bytes in one replay. Pass a `CodecContext` from the caller, for example `CodecContext::v1(expected_bytes)`. The `pack_move_word` and `unpack_move_word` helpers handle numeric fields, with positional legality checked during replay.
+
+A `FrameError` identifies invalid structural fields. The existing chess and codec errors cover legality, padding, rank, termination and exact payload exhaustion. The parser checks actual byte availability before per-game allocation. Its framing admission limits and the existing representation and replay limits apply independently. See the [wire layout](../../docs/specifications/game-framing.md).
 
 ## Demonstration and independent verification
 
@@ -36,4 +44,4 @@ cargo run --locked --release -p knightfall-codec --example round_trip -- --text 
 cargo run --locked --release -p knightfall-codec --example round_trip -- --file path/to/small-file
 ```
 
-The example prints canonical coordinate moves for inputs up to 64 bytes. Read the [codec specification](../../docs/specifications/chess-codec.md), [lifecycle policy](../../docs/specifications/game-lifecycle.md), [reference guide](fixtures/README.md) and [benchmark results](../../benchmarks/codec/README.md). Phase 1D owns byte-level game framing. Compatibility and strict FIDE adjudication remain open.
+The example prints canonical coordinate moves for inputs up to 64 bytes. Read the [codec specification](../../docs/specifications/chess-codec.md), [lifecycle policy](../../docs/specifications/game-lifecycle.md), [reference guide](fixtures/README.md) and [benchmark results](../../benchmarks/codec/README.md). The [CLI](../knightfall-cli/README.md) can write and recover a portable block. Compatibility and strict FIDE adjudication remain open.

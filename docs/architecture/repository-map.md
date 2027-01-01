@@ -54,7 +54,7 @@ flowchart TD
 | [`sdk/typescript`](../../sdk/typescript/README.md) | 8 | Provides a typed browser and Node client for projects, records, queries, objects and jobs. |
 | [`sdk/python`](../../sdk/python/README.md) | 8 | Provides a Python client for the same versioned resources and supports bounded file streaming without loading an entire object in memory. |
 | [`examples`](../../examples/README.md) | 1C onward | Collects runnable examples once the corresponding public interface exists. |
-| [`examples/encoding`](../../examples/encoding/README.md) | 1C and 2 | Demonstrates a reversible round trip through the supported codec or archive entry point. |
+| [`examples/encoding`](../../examples/encoding/README.md) | 1C, 1D and 2 | Demonstrates a reversible round trip through the supported codec or archive entry point. |
 | [`examples/database`](../../examples/database/README.md) | 4 and 5 | Demonstrates schemas, record mutations, snapshot reads and the supported SQL subset. |
 | [`examples/object-storage`](../../examples/object-storage/README.md) | 6 and 7 | Demonstrates resumable uploads and verified retrieval in a local test deployment. |
 | [`examples/typescript`](../../examples/typescript/README.md) | 8 | Demonstrates the supported TypeScript SDK in small browser or Node workflows. |
@@ -64,7 +64,7 @@ flowchart TD
 
 | Component | Phase | Responsibility |
 | --- | --- | --- |
-| [`crates/knightfall-codec`](../../crates/knightfall-codec/README.md) | 1C and 1D | Implements deterministic byte-to-move rank mapping, bounded in-memory replay and draft identity validation. Phase 1D will add binary framing. |
+| [`crates/knightfall-codec`](../../crates/knightfall-codec/README.md) | 1C and 1D | Implements deterministic byte-to-move rank mapping, bounded semantic replay, and canonical binary game framing. |
 | [`crates/knightfall-format`](../../crates/knightfall-format/README.md) | 2 | Owns the .kfdb container, manifest and bounded reader and writer. |
 | [`crates/knightfall-format/compression`](../../crates/knightfall-format/compression/README.md) | 2 | Applies a profile-defined compression transform before encryption and chess encoding. |
 | [`crates/knightfall-format/crypto`](../../crates/knightfall-format/crypto/README.md) | 2 | Applies authenticated encryption for archive profiles that require it. |

@@ -1,6 +1,6 @@
 # Proposed .kfdb container, revision 1
 
-Use an independently versioned container, initially for one byte stream. This draft profile specifies an uncompressed, unencrypted archive. Compression, encryption, typed dataset metadata, schema versions, and external references require a defined extension or new revision. A portable archive contains every referenced block.
+Use an independently versioned container, initially for one byte stream. The implemented [draft game frame](game-framing.md) is the proposed payload block representation. This draft profile specifies an uncompressed, unencrypted archive. Compression, encryption, typed dataset metadata, schema versions, and external references require a defined extension or new revision. A portable archive contains every referenced block.
 
 All unsigned integers are fixed-width little-endian. Byte offsets are absolute from byte zero. There is no implicit padding or alignment. Ranges are half-open. File layout is header, contiguous blocks in logical order, manifest, footer.
 

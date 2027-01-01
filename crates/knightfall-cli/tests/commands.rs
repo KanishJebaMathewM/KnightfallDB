@@ -9,15 +9,16 @@ fn reports_status_and_version() {
             "--version",
             format!("knightfall {}", knightfall_core::VERSION),
         ),
-        (
-            "--help",
-            "Usage: knightfall [status | --version | --help]".to_owned(),
-        ),
     ] {
         let result = Command::new(cli).arg(arg).output().unwrap();
         assert!(result.status.success());
         assert_eq!(String::from_utf8(result.stdout).unwrap().trim(), expected);
     }
+    let help = Command::new(cli).arg("--help").output().unwrap();
+    assert!(help.status.success());
+    let help = String::from_utf8(help.stdout).unwrap();
+    assert!(help.starts_with("Usage: knightfall [status | --version | --help]"));
+    assert!(help.contains("inspect-block FRAME --expected-bytes SIZE"));
 }
 
 #[test]
@@ -30,4 +31,73 @@ fn rejects_unknown_commands_and_extra_arguments() {
         assert_eq!(output.status.code(), Some(2));
         assert!(output.stdout.is_empty());
     }
+}
+
+#[test]
+fn binary_block_file_round_trip_and_no_clobber() {
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = std::env::temp_dir().join(format!("knightfall-cli-{}-{unique}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+
+    struct Cleanup(std::path::PathBuf);
+    impl Drop for Cleanup {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _cleanup = Cleanup(root.clone());
+    let input = root.join("input file.bin");
+    let frame = root.join("encoded.kfblock");
+    let output = root.join("recovered.bin");
+    let data = [0, 255, 254, 128, 1];
+    fs::write(&input, data).unwrap();
+    let cli = env!("CARGO_BIN_EXE_knightfall");
+    let encode = || {
+        Command::new(cli)
+            .arg("encode-block")
+            .arg(&input)
+            .arg("--output")
+            .arg(&frame)
+            .output()
+            .unwrap()
+    };
+    assert!(encode().status.success());
+    let frame_bytes = fs::read(&frame).unwrap();
+    assert_eq!(frame_bytes.len(), 26);
+    assert!(!encode().status.success());
+    assert_eq!(fs::read(&frame).unwrap(), frame_bytes);
+
+    let inspect = Command::new(cli)
+        .arg("inspect-block")
+        .arg(&frame)
+        .args(["--expected-bytes", "5"])
+        .output()
+        .unwrap();
+    assert!(inspect.status.success());
+    let inspection = String::from_utf8(inspect.stdout).unwrap();
+    assert!(inspection.contains("Storage amplification: 5.200"));
+    assert!(inspection.contains("Canonical coordinate notation"));
+    let decode = |size: &str| {
+        Command::new(cli)
+            .arg("decode-block")
+            .arg(&frame)
+            .args(["--expected-bytes", size, "--output"])
+            .arg(&output)
+            .output()
+            .unwrap()
+    };
+    assert!(!decode("0").status.success());
+    assert!(!output.exists());
+    assert!(decode("5").status.success());
+    assert_eq!(fs::read(&output).unwrap(), data);
+    assert!(!decode("5").status.success());
+    assert_eq!(fs::read(&output).unwrap(), data);
 }
