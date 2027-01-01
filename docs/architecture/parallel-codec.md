@@ -1,0 +1,11 @@
+# Independent chunk processing design
+
+This is a Phase 1E design study. The production codec remains synchronous. The [benchmark harness](../../benchmarks/codec/hardening.md) includes an isolated standard-library worker experiment. Rayon is a candidate for a future dedicated CPU pool with work stealing. Avoid running unbounded CPU tasks on the I/O executor or allowing a global pool to set per-tenant fairness.
+
+1. Choose the chunk byte length as part of the archive configuration. Assign immutable ordinals and exact payload lengths before scheduling work. Chunk boundaries, codec metadata and any future transforms must be deterministic.
+2. Admit work through a bounded queue only after reserving input, frame and workspace budgets. Start with a fixed worker limit and a bounded reordering window. Include both in-flight bytes and completed-but-uncommitted frames in the budget.
+3. Workers receive owned or borrowed immutable chunks. Each worker starts the standard initial position per game and emits exactly one result tagged with its ordinal. Dynamic scheduling changes completion order while ordered publication follows ordinals.
+4. The writer commits results in ordinal order and applies backpressure when an early chunk delays later completions. Reserve capacity for the earliest admitted outstanding result to avoid a window deadlock.
+5. Broadcast cancellation after a fatal error. Stop further admission and settle outstanding work at chunk boundaries or safe checkpoints. Commit only the verified contiguous prefix. A resumable manifest must record committed ordinals, lengths and independently verified checksums or authentication context as appropriate. Resume only with matching source identity, chunk boundaries and parameters.
+
+For identical payload bytes, chunk sizes and codec context, scheduling has no influence on individual frames or the final ordinal order. Chunk-size changes can change game boundaries and output frames. Scale worker counts based on measured CPU, queue depth, peak memory, ordering stalls and downstream I/O. The host experiment omits durable writes, authentication and admission under mixed workloads. [System data flow](system.md) · [Storage capacity study](../../benchmarks/codec/hardening.md)

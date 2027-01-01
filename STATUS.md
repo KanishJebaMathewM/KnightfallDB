@@ -1,8 +1,20 @@
-# Phase 1D status
+# Phase 1E status
+
+Phase 1E adds bounded coverage-guided fuzzing, seeded Rust properties, expanded independent frame comparisons, and targeted performance and memory changes. The binary paths use one game of transient state instead of collecting a second normalized-move representation. The move adapter visits canonical destination buckets in numeric order and reuses its move buffer. Draft codec 1/1 and the existing golden bytes are the comparison contract.
+
+- [Benchmark and storage capacity study](benchmarks/codec/hardening.md)
+- [Fuzzing and crash reproduction](fuzz/README.md)
+- [Codec resource safety review](docs/security/codec-review.md)
+- [Independent chunk processing design](docs/architecture/parallel-codec.md)
+- [Decision to retain draft codec status](docs/adr/0018-codec-compatibility-readiness.md)
+
+The Phase 2 archive work remains gated on review and merge of this phase.
+
+## Phase 1D validation
 
 The [draft binary game frame](docs/specifications/game-framing.md) is implemented for codec 1/1. The frame stores little-endian game and ply counts and packed normalized move words. The caller supplies the byte length, codec version, and fixed termination profile. The parser checks available frame bytes, structural fields, allocation limits and replay budgets. Public parsing and decoding validate legal and encodable ranks, required game boundaries, final zero padding and full consumption. The CLI writes or reads one bounded block and requires a new output path.
 
-## Verification
+### Verification
 
 Windows GNU with stable Rust 1.100.1 passed formatting, Clippy with warnings denied, all 37 default workspace tests, perft, locked debug and release builds, and all four independent Python reference tests. Rust 1.85.0 passed the locked all-targets workspace check and all 37 default tests. The [hosted CI matrix](https://github.com/KanishJebaMathewM/KnightfallDB/actions/workflows/ci.yml) covers Windows, Linux and macOS, with the independent Python comparison on Linux.
 

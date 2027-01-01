@@ -1,12 +1,14 @@
 """Independent little-endian frame reference, backed by python-chess 1.11.2."""
 
 from pathlib import Path
+import os
+import random
 import struct
 import sys
 
 import chess
 
-from reference_codec import LIMIT, PROMOTIONS, corpus, decode, demo_cases, encode, record
+from reference_codec import LIMIT, PROFILE, PROMOTIONS, corpus, decode, demo_cases, encode
 
 PIECES = {code: piece for piece, code in PROMOTIONS.items()}
 
@@ -64,10 +66,11 @@ def contents(payload, frame):
 
 
 def make_record(payload):
-    games, _, _ = encode(payload)
+    games, padding, forced = encode(payload)
     frame = serialize(games)
     assert contents(payload, frame) == games
-    return f"{record(payload)}|{frame.hex()}"
+    moves = "/".join(" ".join(game) for game in games)
+    return f"{payload.hex()}|1|1|{PROFILE}|{len(payload) * 8}|{padding}|{forced}|{payload.hex()}|{moves}|{frame.hex()}"
 
 
 def malformed():
@@ -112,12 +115,54 @@ def malformed_records():
             raise AssertionError(f"unexpectedly accepted {name}")
 
 
+
+
+def hardening_fixtures():
+    rng = random.Random(0x4B463145)
+    wanted = {3: "promotion", 8: "en-passant", 11: "castling"}
+    for index in range(12):
+        payload = rng.randbytes(80)
+        if index not in wanted:
+            continue
+        events = set()
+        for game in encode(payload)[0]:
+            board = chess.Board()
+            for uci in game:
+                move = chess.Move.from_uci(uci)
+                if move.promotion is not None:
+                    events.add("promotion")
+                if board.is_en_passant(move):
+                    events.add("en-passant")
+                if board.is_castling(move):
+                    events.add("castling")
+                board.push(move)
+        assert wanted[index] in events
+        yield f"{wanted[index]}|{make_record(payload)}"
+
+def extended():
+    rng = random.Random(0x4B463145)
+    cases = int(os.environ.get("KNIGHTFALL_REFERENCE_CASES", "2048"))
+    for index in range(cases):
+        size = 2 + rng.randrange(23)
+        if index % 4 == 0:
+            yield bytes([rng.randrange(256)]) * size
+        else:
+            yield rng.randbytes(size)
+    yield rng.randbytes(2048)
+    yield rng.randbytes(4096)
+
 def main():
     assert chess.__version__ == "1.11.2"
     mode = sys.argv[1]
     if mode == "emit":
         for payload in corpus():
             print(make_record(payload))
+    elif mode == "emit-extended":
+        for payload in extended():
+            print(make_record(payload))
+    elif mode == "hardening":
+        for line in hardening_fixtures():
+            print(line)
     elif mode == "golden":
         folder = Path(__file__).parent
         valid_header = "# payload_hex|codec|revision|profile|bits|padding_bits|forced_plies|recovered_hex|games|frame_hex\n"

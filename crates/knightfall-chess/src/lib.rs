@@ -5,7 +5,7 @@
 
 use std::{error::Error, fmt};
 
-use cozy_chess::{Board, Move, Piece, Square};
+use cozy_chess::{BitBoard, Board, Move, Piece, Rank, Square};
 
 mod game;
 
@@ -109,24 +109,72 @@ impl Position {
     /// Generates and sorts the complete legal move set for the side to move.
     pub fn legal_moves(&self) -> Result<Vec<NormalizedMove>, MoveError> {
         let mut moves = Vec::new();
+        self.legal_moves_into(&mut moves)?;
+        Ok(moves)
+    }
+
+    /// Replaces the buffer with the canonical legal moves, retaining its allocation.
+    /// If the adapter returns an error, the buffer is empty.
+    pub fn legal_moves_into(&self, moves: &mut Vec<NormalizedMove>) -> Result<(), MoveError> {
+        moves.clear();
+        let mut destinations = [BitBoard::EMPTY; 64];
+        let mut origins = BitBoard::EMPTY;
+        let pawns = self.0.pieces(Piece::Pawn);
         let mut error = None;
         self.0.generate_moves(|group| {
-            for mv in group {
-                match self.normalize(mv) {
-                    Ok(mv) => moves.push(mv),
-                    Err(failure) => {
-                        error = Some(failure);
-                        return true;
+            let mut targets = group.to;
+            if group.piece == Piece::King {
+                for (from, king_to, rook_from) in CASTLES {
+                    if group.from == from && targets.has(rook_from) {
+                        if targets.has(king_to) {
+                            error = Some(duplicate_move(from, king_to, false));
+                            return true;
+                        }
+                        targets = (targets & !rook_from.bitboard()) | king_to.bitboard();
                     }
                 }
             }
+            let known = &mut destinations[group.from as usize];
+            if let Err(failure) =
+                merge_targets(known, targets, group.from, group.piece == Piece::Pawn)
+            {
+                error = Some(failure);
+                return true;
+            }
+            origins |= group.from.bitboard();
             false
         });
         if let Some(error) = error {
             return Err(error);
         }
-        sort_and_check_unique(&mut moves)?;
-        Ok(moves)
+
+        // Bitboards enumerate ascending square indices, so buckets preserve
+        // origin then destination order regardless of generator callback order.
+        for from in origins {
+            for to in destinations[from as usize] {
+                if pawns.has(from) && is_promotion_square(to) {
+                    for promotion in [
+                        Promotion::Knight,
+                        Promotion::Bishop,
+                        Promotion::Rook,
+                        Promotion::Queen,
+                    ] {
+                        moves.push(NormalizedMove {
+                            from: from as u8,
+                            to: to as u8,
+                            promotion,
+                        });
+                    }
+                } else {
+                    moves.push(NormalizedMove {
+                        from: from as u8,
+                        to: to as u8,
+                        promotion: Promotion::None,
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Checks whether the move is legal in this position.
@@ -146,14 +194,13 @@ impl Position {
             .map_err(|_| MoveError::IllegalMove(mv))
     }
 
+    #[cfg(test)]
     fn normalize(&self, mv: Move) -> Result<NormalizedMove, MoveError> {
         let mut to = mv.to;
-        if self.0.piece_on(mv.from) == Some(Piece::King) {
-            for (from, king_to, rook_from) in CASTLES {
-                if mv.from == from && mv.to == rook_from {
-                    to = king_to;
-                    break;
-                }
+        for (from, king_to, rook_from) in CASTLES {
+            if mv.from == from && mv.to == rook_from && self.0.piece_on(from) == Some(Piece::King) {
+                to = king_to;
+                break;
             }
         }
         let promotion = match mv.promotion {
@@ -202,11 +249,32 @@ impl Position {
     }
 }
 
-fn sort_and_check_unique(moves: &mut [NormalizedMove]) -> Result<(), MoveError> {
-    moves.sort_unstable();
-    if let Some(pair) = moves.windows(2).find(|pair| pair[0] == pair[1]) {
-        return Err(MoveError::DuplicateMove(pair[0]));
+fn is_promotion_square(square: Square) -> bool {
+    matches!(square.rank(), Rank::First | Rank::Eighth)
+}
+
+fn duplicate_move(from: Square, to: Square, pawn: bool) -> MoveError {
+    MoveError::DuplicateMove(NormalizedMove {
+        from: from as u8,
+        to: to as u8,
+        promotion: if pawn && is_promotion_square(to) {
+            Promotion::Knight
+        } else {
+            Promotion::None
+        },
+    })
+}
+
+fn merge_targets(
+    known: &mut BitBoard,
+    targets: BitBoard,
+    from: Square,
+    pawn: bool,
+) -> Result<(), MoveError> {
+    if let Some(to) = (*known & targets).next_square() {
+        return Err(duplicate_move(from, to, pawn));
     }
+    *known |= targets;
     Ok(())
 }
 

@@ -133,7 +133,7 @@ cargo test --workspace --locked python_chess -- --ignored --nocapture
 
 ## Roadmap and repository structure
 
-**Next milestone: Phase 1E.** Review framing compatibility, fuzz the codec, and measure performance after Phase 1D is reviewed and merged. Later phases cover the archive, durable persistence, streaming, database and object services, API, Studio, and deployment. [Full roadmap](ROADMAP.md)
+**Phase 1E** hardens the draft codec with seeded properties, independent frame verification, and bounded fuzzing. The codec still uses the same game-frame bytes. Phase 2 remains gated on review and merge. [Codec compatibility](docs/adr/0018-codec-compatibility-readiness.md) ? [Fuzzing](fuzz/README.md) Later phases cover the archive, durable persistence, streaming, database and object services, API, Studio, and deployment. [Full roadmap](ROADMAP.md)
 
 ```text
 crates/      Rust workspace and planned engine boundaries

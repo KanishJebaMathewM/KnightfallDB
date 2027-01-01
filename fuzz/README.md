@@ -1,11 +1,28 @@
-# Fuzz targets
+# Codec fuzzing
 
-**Status** — Planned · Phase 1C onward
+The isolated [fuzz workspace](Cargo.toml) uses cargo-fuzz 0.13.1 and libFuzzer 0.4.12. Rust 1.85 and stable workspace builds exclude it. The hosted job uses Linux, nightly, AddressSanitizer, and debug and overflow checks retained by cargo-fuzz. A per-input timeout and RSS cap keep slow or growing runs observable. The target-specific codec caps bound frame input, expected output, game and move counts, representation size and work before replay. These checks complement coverage-guided input generation.
 
-Holds bounded malformed-input harnesses for codec and format parsers, then other exposed parsers as implemented.
+| Target | Main invariant |
+| --- | --- |
+| `payload` | In-memory and binary paths recover the same bytes and frame |
+| `frame` | Arbitrary bytes produce controlled errors or a canonical frame |
+| `word` | A numeric word is structurally accepted exactly in the allowed ranges |
+| `boundary` | Inserting game boundaries never silently truncates recovery |
+| `replay` | Structurally valid move words still pass independent semantic checks |
+| `context` | Unsupported IDs, revisions and profiles fail before reading the frame |
+| `limits` | Tight input, work and output budgets fail predictably |
+| `mutation` | Corrupted or shortened generated frames reject or re-encode exactly |
 
-- **Planned dependencies** — cargo-fuzz and the same public parsing interfaces used by callers.
-- **Interface** — Reproducible target entry points and minimized public synthetic seeds.
-- **Verification** — Check panic freedom and work limits, then add regressions for confirmed failures.
+The [seed generator](seed.py) builds working corpora from committed canonical and malformed frames. Newly discovered corpora and crash artifacts stay outside Git unless reduced to reviewed regression cases. The [CI workflow](../.github/workflows/codec-verification.yml) runs a bounded smoke campaign for each target and allows longer manual runs.
 
-[Design reference](../docs/specifications/chess-codec.md) · [Related contract](../docs/security/threat-model.md)
+```sh
+rustup toolchain install nightly --profile minimal
+cargo +stable install cargo-fuzz --version 0.13.1 --locked
+cargo +nightly fetch --locked --manifest-path fuzz/Cargo.toml
+python3 fuzz/seed.py
+cargo +nightly fuzz run frame -- -seed=1262891333 -max_len=1024 -timeout=4 -rss_limit_mb=2048 -max_total_time=60 -print_final_stats=1
+cargo +nightly fuzz run frame fuzz/artifacts/frame/crash-ARTIFACT_HASH
+cargo +nightly fuzz tmin frame fuzz/artifacts/frame/crash-ARTIFACT_HASH
+```
+
+Repeat with the original toolchain and target for diagnosis. Use the original seed and corpus to reproduce a campaign, and a concrete artifact to reproduce a failing input. Convert minimized failures to named assertions against public APIs before closing the issue. Finite fuzz runs supply evidence about exercised paths. They cannot establish absence of faults. [Rust Fuzz Book](https://rust-fuzz.github.io/book/cargo-fuzz/setup.html)

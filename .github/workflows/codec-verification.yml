@@ -1,0 +1,72 @@
+name: Codec verification
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      fuzz_seconds:
+        description: Seconds per fuzz target
+        type: number
+        default: 60
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FUZZ_SECONDS: ${{ inputs.fuzz_seconds || 12 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: |
+          rustup toolchain install nightly --profile minimal
+          rustc +nightly -Vv
+          cargo +stable install cargo-fuzz --version 0.13.1 --locked
+          cargo +nightly fetch --locked --manifest-path fuzz/Cargo.toml
+          python3 fuzz/seed.py
+      - name: Run bounded libFuzzer campaign with AddressSanitizer
+        run: |
+          if ! [[ "$FUZZ_SECONDS" =~ ^[0-9]+$ ]] || (( FUZZ_SECONDS < 1 || FUZZ_SECONDS > 120 )); then
+            exit 2
+          fi
+          export CARGO_NET_OFFLINE=true
+          for target in payload frame word boundary replay context limits mutation; do
+            echo "::group::$target"
+            echo "Seed files: $(find "fuzz/corpus/$target" -type f | wc -l)"
+            cargo +nightly fuzz run "$target" -- -seed=1262891333 -max_len=1024 -timeout=4 -rss_limit_mb=2048 -max_total_time="$FUZZ_SECONDS" -print_final_stats=1
+            echo "Final corpus files: $(find "fuzz/corpus/$target" -type f | wc -l)"
+            echo "::endgroup::"
+          done
+          git diff --exit-code -- fuzz/Cargo.lock
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: failure()
+        with:
+          name: codec-fuzz-failures
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Audit locked dependencies
+        run: |
+          archive="$RUNNER_TEMP/cargo-audit.tgz"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv0.22.1/cargo-audit-x86_64-unknown-linux-gnu-v0.22.1.tgz
+          echo "1890badd5f15831a9af4b074399fcd21e6f7c0fe42c84e9254cdffc9f813765c  $archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/rustsec"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/rustsec"
+          audit=$(find "$RUNNER_TEMP/rustsec" -type f -name cargo-audit -print -quit)
+          test -x "$audit"
+          "$audit" audit --file Cargo.lock
+          "$audit" audit --file fuzz/Cargo.lock
+      - name: Scan git history
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --output gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum --check
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks git --redact --no-banner "$GITHUB_WORKSPACE"

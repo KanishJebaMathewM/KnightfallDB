@@ -221,11 +221,17 @@ fn invalid_fields_and_duplicate_moves_are_rejected() {
             Err(MoveError::InvalidPromotion(code))
         );
     }
-    let mut duplicates = [mv("e2e4"), mv("a2a4"), mv("e2e4")];
+    let mut destinations = Square::E4.bitboard();
     assert_eq!(
-        sort_and_check_unique(&mut duplicates),
+        merge_targets(
+            &mut destinations,
+            Square::E3.bitboard() | Square::E4.bitboard(),
+            Square::E2,
+            true
+        ),
         Err(MoveError::DuplicateMove(mv("e2e4")))
     );
+    assert_eq!(destinations, Square::E4.bitboard());
 }
 
 #[test]

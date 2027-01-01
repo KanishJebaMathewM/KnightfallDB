@@ -206,6 +206,19 @@ fn draft_golden_binary_frames() {
 }
 
 #[test]
+fn hardening_special_move_frames() {
+    let limits = CodecLimits::default();
+    for line in include_str!("../fixtures/hardening-frames-v1.txt")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+    {
+        let (event, frame) = line.split_once('|').unwrap();
+        assert!(["promotion", "en-passant", "castling"].contains(&event));
+        compare_frame(frame, &limits);
+    }
+}
+
+#[test]
 #[ignore = "requires the pinned external python-chess reference"]
 fn python_chess_frame_differential() {
     use knightfall_codec::{CodecContext, decode_binary, parse_frame};
@@ -233,9 +246,25 @@ fn python_chess_frame_differential() {
         .spawn()
         .unwrap();
     let mut stdin = verify.stdin.take().unwrap();
+    let extended = Command::new(&python)
+        .arg(&script)
+        .arg("emit-extended")
+        .output()
+        .unwrap();
+    assert!(
+        extended.status.success(),
+        "{}",
+        String::from_utf8_lossy(&extended.stderr)
+    );
+    let extra: usize =
+        std::env::var("KNIGHTFALL_REFERENCE_CASES").map_or(2048, |text| text.parse().unwrap());
     let mut cases = 0;
     let mut frame_bytes = 0;
-    for line in std::str::from_utf8(&emit.stdout).unwrap().lines() {
+    for line in std::str::from_utf8(&emit.stdout)
+        .unwrap()
+        .lines()
+        .chain(std::str::from_utf8(&extended.stdout).unwrap().lines())
+    {
         let rust = compare_frame(line, &limits);
         stdin.write_all(rust.as_bytes()).unwrap();
         frame_bytes += rust.trim_end().split_once('|').unwrap().1.len() / 2;
@@ -252,7 +281,28 @@ fn python_chess_frame_differential() {
             .unwrap(),
         cases
     );
-    assert_eq!(cases, 331);
+    assert_eq!(cases, 331 + extra + 2);
+
+    let hardening = Command::new(&python)
+        .arg(&script)
+        .arg("hardening")
+        .output()
+        .unwrap();
+    assert!(
+        hardening.status.success(),
+        "{}",
+        String::from_utf8_lossy(&hardening.stderr)
+    );
+    assert_eq!(
+        std::str::from_utf8(&hardening.stdout)
+            .unwrap()
+            .lines()
+            .collect::<Vec<_>>(),
+        include_str!("../fixtures/hardening-frames-v1.txt")
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .collect::<Vec<_>>()
+    );
 
     let rejected = Command::new(&python)
         .arg(script)

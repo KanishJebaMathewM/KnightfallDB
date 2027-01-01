@@ -19,3 +19,4 @@ The following proposals require the listed validation before stability commitmen
 - [Pure and hybrid storage](0015-pure-and-hybrid-storage.md)
 - [Dependency licensing](0016-dependency-licensing.md)
 - [Dead-position termination](0017-dead-position-termination.md)
+- [Codec compatibility readiness](0018-codec-compatibility-readiness.md)

@@ -36,4 +36,4 @@ The example tests repeated zero bytes and pseudorandom bytes from the low byte o
 
 Move-element estimates count three bytes per normalized move in this Rust build. Vector headers, spare capacity, replay state and whole-process memory are outside that estimate. See the [Phase 1D binary frame measurements](binary-framing.md) for actual serialized size and elapsed times.
 
-[Benchmark methodology](../../docs/benchmarks/methodology.md) · [Codec specification](../../docs/specifications/chess-codec.md)
+[Phase 1E benchmark and capacity study](hardening.md) ? [Benchmark methodology](../../docs/benchmarks/methodology.md) · [Codec specification](../../docs/specifications/chess-codec.md)
