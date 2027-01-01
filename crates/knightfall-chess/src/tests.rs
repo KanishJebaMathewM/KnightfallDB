@@ -4,7 +4,7 @@ use super::*;
 
 const POSITIONS: &str = include_str!("../fixtures/positions.txt");
 
-fn fixture(name: &str) -> Position {
+pub(crate) fn fixture(name: &str) -> Position {
     let fen = POSITIONS
         .lines()
         .filter_map(|line| line.split_once('|'))
@@ -13,7 +13,7 @@ fn fixture(name: &str) -> Position {
     Position(Board::from_fen(fen, false).unwrap())
 }
 
-fn mv(uci: &str) -> NormalizedMove {
+pub(crate) fn mv(uci: &str) -> NormalizedMove {
     let library: Move = uci.parse().unwrap();
     NormalizedMove::try_new(
         library.from as u8,

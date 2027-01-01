@@ -21,4 +21,8 @@ cargo test -p knightfall-chess --locked python_chess_differential -- --ignored -
 
 Set `KNIGHTFALL_TEST_PYTHON` if the environment interpreter is outside PATH. The standard Cargo test command runs the Rust-only tests. The Linux CI matrix entry also runs the Python comparison.
 
-Move availability is a position-level property. Draw adjudication, repetition, history, and persisted encoding remain Phase 1B or later. See the [termination decision](../../docs/adr/0017-dead-position-termination.md).
+## Bounded game replay
+
+`Game::default()` starts from standard chess with the 256-ply limit. Generate canonical legal moves from `Game::position()`, then apply them with `Game::play`. The returned outcome distinguishes a chess result from an administrative cutoff. `Game::reset` starts a new game under the same configuration. The [256-ply fixture](fixtures/administrative-limit.txt) fixes a complete standard-start replay from the seeded reference corpus. See the [lifecycle contract](../../docs/specifications/game-lifecycle.md) and [dead-position decision](../../docs/adr/0017-dead-position-termination.md).
+
+The same differential command above runs the lifecycle reference alongside the Phase 1A comparison. [reference_lifecycle.py](fixtures/reference_lifecycle.py) compares all position identity fields, independent clocks, exact repetition counts and outcome precedence through curated snapshots and reproducible complete histories. python-chess supplies separate rule queries. The reference composes them using the draft profile's precedence and supplies the codec's administrative limit. The draft profile intentionally recognizes fewer dead positions than python-chess's material predicate, and ranks fivefold repetition ahead of the 75-move draw when they coincide. Unknown deadness and PGN interoperability remain open.

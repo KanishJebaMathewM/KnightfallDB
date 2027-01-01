@@ -1,15 +1,21 @@
 # ADR 17 · Dead-position termination
 
-Status: Proposed for Phase 1B
+Status — Accepted for the Phase 1B draft profile.
 
 ## Rule and library behavior
 
-[FIDE article 5.2.2](https://handbook.fide.com/chapter/E012023) defines a dead position by the impossibility of checkmate for either side through any legal series. The question is cooperative reachability, not optimal play. Bare kings are dead and can still move. Other dead positions may involve blocked pieces or pawns. Material-only checks cover specific provable patterns and cannot identify every dead position.
+FIDE Article 5.2.2 defines deadness by the impossibility of checkmate for either side along any legal continuation. This is a cooperative reachability question. Win/draw/loss tablebases model optimal play and cannot establish deadness from a draw result. Material heuristics also miss positions such as locked pawn walls. FIDE Article 9 distinguishes claimable draws from the automatic fivefold and 75-move draws, and gives mate precedence over the 75-move threshold. [FIDE Laws of Chess](https://handbook.fide.com/chapter/e012023)
 
-[cozy-chess 0.3.4](https://docs.rs/cozy-chess/0.3.4/cozy_chess/struct.Board.html#method.status) generates legal moves and distinguishes zero-move checkmate and stalemate based on check. Its status uses a 100-halfmove threshold and the underlying clock saturates at 100. The library does not provide complete dead position or repetition adjudication. Article 9 distinguishes a 50-move claim from the automatic 75-move draw and gives checkmate precedence. Phase 1B must track its own unsaturated halfmove clock, exact position identities and history to implement those rules.
+cozy-chess generates legal moves and reports checkers. Its status uses a 100-halfmove threshold and its halfmove clock saturates at 100. Phase 1B tests move availability directly and tracks its own clock and repetition history. [cozy-chess 0.3.4 Board documentation](https://docs.rs/cozy-chess/0.3.4/cozy_chess/struct.Board.html#method.status)
 
-## Decision proposal
+## Decision and proof
 
-Keep Phase 1A position-level. Phase 1B should classify proven terminal states in a separate game policy. Explore conservative sound recognizers, independently validated endgame analyses based on cooperative reachability, and exact reachability search for bounded position classes. Ordinary win/draw/loss tablebase values assume optimal play and cannot by themselves answer the FIDE deadness question. If exact FIDE deadness for the full admitted state space cannot be implemented and independently validated under explicit work bounds, assign the experimental termination policy a distinct identifier and define exactly which states it stops on. Treat an unresolved search as unknown. Any policy that can continue after a FIDE dead position is ineligible for a strictly FIDE-compliant PGN compatibility claim.
+Use the draft profile `kf-experimental-termination-v1`. Its only dead-position cases are K–K, K+B–K and K+N–K, with the minor on either side. The recognizer returns no proof for every other position. The outcome precedence and replay contract are in the [game lifecycle specification](../specifications/game-lifecycle.md).
 
-Review whether full FIDE termination is a release gate for every archive or a distinct profile. Require agreed fixtures for bare kings, minor-piece classes, locked structures, positions with a possible mate despite low material, checkmate precedence, fivefold repetition, and the 150-ply threshold. Freeze neither game boundaries nor archive compatibility until the selected profile has independent validation.
+A king cannot give legal check because kings cannot be adjacent. With one minor and no pawns, every continuation preserves that material or loses the minor, leaving bare kings. Thus a mate would require a position where a lone bishop or knight checks a bare king that has no legal escape or capture. The independent reference enumerates all placements of the two kings and lone minor where the minor could attack the defending king. It excludes overlap and adjacent kings, accounts for blockers, and tests every legal checked placement for mate using python-chess. Reversing colors preserves all three pieces' moves and covers a black minor. The search is finite, includes any mate position reachable with this material, and finds none. [Independent enumeration](../../crates/knightfall-chess/fixtures/reference_lifecycle.py)
+
+Two knights can cooperate to mate. From `k7/2K5/2N5/3N4/8/8/8/8 w - - 0 1`, `d5b6` mates with K+NN against K. Unit and differential fixtures cover this witness as well as same-colored bishops and locked pawns, which remain outside the recognizer. The reference uses python-chess insufficient material only to cross-check the three selected classes. Its broader material rule, which includes same-colored bishops, can end a game earlier than this profile.
+
+## Remaining research
+
+An exhaustive FIDE profile needs a bounded cooperative reachability algorithm and independent validation. Investigate exact search for restricted material classes, including transitions caused by captures and promotions, and separate proofs for locked structures. Treat an exhausted search budget as unresolved. Any future strict FIDE profile needs its own identifier and compatibility review. A game generated by the experimental profile may continue after a FIDE dead position. PGN interoperability remains an open gate, and profile and format identifiers remain draft.
