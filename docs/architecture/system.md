@@ -2,7 +2,7 @@
 
 The proposed server assembles the API, authorization, database and object services, query engine, worker pool and provider adapters in one process. The service boundary resolves principal, project, grants, work budgets and trace context before invoking the engine. The embedded engine can be used locally without HTTP. Object operations and database mutations share storage and the catalog but keep separate service contracts. Queries bind to an authorized database snapshot.
 
-Jobs use the storage and archive format contracts. Provider adapters implement the storage contract and are linked by server assembly. Archive formats compose transforms and the codec registry, and the chess codec uses the canonical chess adapter and game lifecycle. Codec work stays synchronous and independent of I/O, networking and identity. The [repository map](repository-map.md) shows planned dependencies, ownership and phase gates.
+Jobs use the storage and archive format contracts. Provider adapters implement the storage contract and are linked by server assembly. Archive formats compose transforms and the codec registry, and the chess codec uses the canonical chess adapter and game lifecycle. Codec work stays synchronous and independent of I/O, networking and identity. The codec implements [bounded game framing](../specifications/game-framing.md) and takes payload length and profile metadata from its caller. The [repository map](repository-map.md) shows planned dependencies, ownership and phase gates.
 
 ## Sources of truth
 

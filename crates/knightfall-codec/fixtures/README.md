@@ -12,3 +12,15 @@ cargo test -p knightfall-codec --locked python_chess_codec_differential -- --ign
 ```
 
 Set `KNIGHTFALL_TEST_PYTHON` to the virtual environment's executable if it differs from `python`. See the [lifecycle policy](../../../docs/specifications/game-lifecycle.md) for departures from strict FIDE adjudication, including bounded games, limited proven deadness and the absence of optional draw claims.
+
+## Phase 1D frames
+
+[draft-frames-v1.txt](draft-frames-v1.txt) appends exact serialized bytes to each candidate Phase 1C fixture. [malformed-frames-v1.txt](malformed-frames-v1.txt) contains shared invalid byte sequences with caller-supplied expected lengths. [reference_frame.py](reference_frame.py) packs and unpacks little-endian integers independently with Python's standard library, then replays with the pinned python-chess reference. It runs the same reproducible 331-payload corpus and checks both directions, exact frame equality, and agreement on shared malformed inputs.
+
+```sh
+python crates/knightfall-codec/fixtures/reference_frame.py golden
+cargo test -p knightfall-codec --locked --test frames
+cargo test -p knightfall-codec --locked python_chess_frame_differential -- --ignored --nocapture
+```
+
+Review fixture diffs against the wire contract before accepting changes. Phase 1E owns the decision to stabilize the format.

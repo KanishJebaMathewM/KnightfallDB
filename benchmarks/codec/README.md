@@ -34,6 +34,6 @@ The example tests repeated zero bytes and pseudorandom bytes from the low byte o
 | Zeros | 1,048,576 | 19,205.937 | 19,563.936 | 54,596 | 53,597 | 115,446 | 113,334 |
 | Xorshift32 | 1,048,576 | 30,013.842 | 18,954.908 | 34,936 | 55,319 | 69,095 | 109,407 |
 
-Move-element estimates count three bytes per normalized move in this Rust build. Vector headers, spare capacity, replay state and whole-process memory are outside that estimate. Binary frame measurements begin in Phase 1D.
+Move-element estimates count three bytes per normalized move in this Rust build. Vector headers, spare capacity, replay state and whole-process memory are outside that estimate. See the [Phase 1D binary frame measurements](binary-framing.md) for actual serialized size and elapsed times.
 
 [Benchmark methodology](../../docs/benchmarks/methodology.md) · [Codec specification](../../docs/specifications/chess-codec.md)

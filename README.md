@@ -4,7 +4,7 @@
 
 KnightfallDB explores whether files and database records can be stored as sequences of legal chess moves and recovered byte for byte. At each board position, a fixed ordering gives every legal move a number. Choosing a move can represent bits. Replaying the same moves in the same order lets a decoder recover those choices. The project pairs this representation with a planned database and object store so applications can work with rows, files, and versions through familiar interfaces.
 
-**Current state** — The Rust chess adapter, bounded game lifecycle, and in-memory binary-to-chess codec are implemented. Binary game framing, the storage engine, API, and Studio are planned. [Verified status](STATUS.md)
+**Current state** — The Rust chess adapter, bounded game lifecycle, and binary-to-chess codec are implemented. The CLI can save and recover bounded draft game blocks. The archive storage engine, API, and Studio are planned. [Verified status](STATUS.md)
 
 ## How it works
 
@@ -35,12 +35,12 @@ Encoding can substantially increase storage size and requires CPU work on both r
 
 | Area | Status |
 | --- | --- |
-| Chess encoding engine | **Implemented in memory.** Bounded byte chunks encode to canonical legal moves and decode byte for byte under the experimental termination profile. The codec uses exact repetition and an independent halfmove clock. |
+| Chess encoding engine | **Implemented.** Bounded byte chunks encode to canonical legal moves and decode byte for byte. Draft binary game frames preserve those moves for portable file round trips. |
 | Database service | **Planned.** Typed transactional records, constraints, versioned schemas, snapshots, and a bounded read-only SQL interface. |
 | Object storage service | **Planned.** Buckets, resumable uploads, verified downloads, immutable versions, and authorized storage providers. |
 | Parallel processing | **Planned.** Bounded encode/decode workers, ordered streaming, and cancellation. GB-scale support depends on measurements. |
 | Security and integrity | **Planned.** Authenticated storage profiles, project isolation, scoped keys, and verified restore on supported providers. |
-| Developer API and SDKs | **Planned.** A versioned REST API and TypeScript and Python clients. The existing CLI reports workspace status and version. |
+| Developer API and SDKs | **Planned.** A versioned REST API and TypeScript and Python clients. The CLI also encodes, decodes, and inspects draft game blocks. |
 | Dashboard and analytics | **Planned.** Studio for projects, SQL, stored objects, jobs, snapshots, and usage metrics. |
 | Portability and extensibility | **Planned.** Versioned archives, PGN export with an integrity sidecar, and separately versioned codec profiles. Self-hosting comes first. Hosted operation requires additional isolation and operations work. |
 
@@ -116,7 +116,7 @@ cargo run --locked -p knightfall-cli -- status
 cargo run --locked -p knightfall-cli -- --version
 ```
 
-Run the Phase 1C demonstration to encode and recover a sample, with the generated moves printed in canonical coordinate notation. [Codec guide](crates/knightfall-codec/README.md)
+Run the in-memory demonstration to see the generated coordinate moves, or use `encode-block` and `decode-block` for a file round trip. [CLI guide](crates/knightfall-cli/README.md) ? [Frame specification](docs/specifications/game-framing.md)
 
 ```sh
 cargo run --locked --release -p knightfall-codec --example round_trip
@@ -133,7 +133,7 @@ cargo test --workspace --locked python_chess -- --ignored --nocapture
 
 ## Roadmap and repository structure
 
-**Next milestone: Phase 1D.** Build bounded binary framing after the Phase 1C review and merge. Later phases cover the archive, durable persistence, streaming, database and object services, API, Studio, and deployment. [Full roadmap](ROADMAP.md)
+**Next milestone: Phase 1E.** Review framing compatibility, fuzz the codec, and measure performance after Phase 1D is reviewed and merged. Later phases cover the archive, durable persistence, streaming, database and object services, API, Studio, and deployment. [Full roadmap](ROADMAP.md)
 
 ```text
 crates/      Rust workspace and planned engine boundaries

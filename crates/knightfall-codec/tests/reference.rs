@@ -169,3 +169,127 @@ fn python_chess_codec_differential() {
         "Verified {cases} payloads in both directions across {games} games and {plies} plies ({forced} forced)"
     );
 }
+
+fn compare_frame(line: &str, limits: &CodecLimits) -> String {
+    use knightfall_codec::{
+        CodecContext, decode_binary, encode_binary, parse_frame, serialize_frame,
+    };
+
+    let (record, frame_hex) = line.rsplit_once('|').unwrap();
+    compare(record, limits);
+    let payload_hex = record.split_once('|').unwrap().0;
+    let payload = bytes(payload_hex);
+    let reference = bytes(frame_hex);
+    let context = CodecContext::v1(payload.len());
+    let chunk = encode_chunk(&payload, limits).unwrap();
+    let frame = serialize_frame(&chunk, limits).unwrap();
+    assert_eq!(frame, reference);
+    assert_eq!(encode_binary(&payload, limits).unwrap(), frame);
+    assert_eq!(parse_frame(&reference, &context, limits).unwrap(), chunk);
+    assert_eq!(
+        decode_binary(&reference, &context, limits).unwrap(),
+        payload
+    );
+    let actual_hex: String = frame.iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("{payload_hex}|{actual_hex}\n")
+}
+
+#[test]
+fn draft_golden_binary_frames() {
+    let limits = CodecLimits::default();
+    for line in include_str!("../fixtures/draft-frames-v1.txt")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+    {
+        compare_frame(line, &limits);
+    }
+}
+
+#[test]
+#[ignore = "requires the pinned external python-chess reference"]
+fn python_chess_frame_differential() {
+    use knightfall_codec::{CodecContext, decode_binary, parse_frame};
+
+    let python = std::env::var_os("KNIGHTFALL_TEST_PYTHON").unwrap_or_else(|| "python".into());
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/reference_frame.py");
+    let emit = Command::new(&python)
+        .arg(&script)
+        .arg("emit")
+        .output()
+        .unwrap();
+    assert!(
+        emit.status.success(),
+        "{}",
+        String::from_utf8_lossy(&emit.stderr)
+    );
+
+    let limits = CodecLimits::default();
+    let mut verify = Command::new(&python)
+        .arg(&script)
+        .arg("verify")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .unwrap();
+    let mut stdin = verify.stdin.take().unwrap();
+    let mut cases = 0;
+    let mut frame_bytes = 0;
+    for line in std::str::from_utf8(&emit.stdout).unwrap().lines() {
+        let rust = compare_frame(line, &limits);
+        stdin.write_all(rust.as_bytes()).unwrap();
+        frame_bytes += rust.trim_end().split_once('|').unwrap().1.len() / 2;
+        cases += 1;
+    }
+    drop(stdin);
+    let result = verify.wait_with_output().unwrap();
+    assert!(result.status.success());
+    assert_eq!(
+        String::from_utf8(result.stdout)
+            .unwrap()
+            .trim()
+            .parse::<usize>()
+            .unwrap(),
+        cases
+    );
+    assert_eq!(cases, 331);
+
+    let rejected = Command::new(&python)
+        .arg(script)
+        .arg("malformed")
+        .output()
+        .unwrap();
+    assert!(
+        rejected.status.success(),
+        "{}",
+        String::from_utf8_lossy(&rejected.stderr)
+    );
+    let actual = std::str::from_utf8(&rejected.stdout)
+        .unwrap()
+        .lines()
+        .collect::<Vec<_>>();
+    let expected = include_str!("../fixtures/malformed-frames-v1.txt")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .collect::<Vec<_>>();
+    assert_eq!(actual, expected);
+    for line in &actual {
+        let fields: Vec<_> = line.split('|').collect();
+        let context = CodecContext::v1(fields[1].parse().unwrap());
+        let frame = bytes(fields[2]);
+        assert!(
+            parse_frame(&frame, &context, &limits).is_err(),
+            "{}",
+            fields[0]
+        );
+        assert!(
+            decode_binary(&frame, &context, &limits).is_err(),
+            "{}",
+            fields[0]
+        );
+    }
+    println!(
+        "Verified {cases} canonical frames ({frame_bytes} bytes) in both directions and {} shared malformed frames",
+        actual.len()
+    );
+}

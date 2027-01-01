@@ -41,20 +41,22 @@ impl<'a> Reader<'a> {
 }
 
 pub(crate) struct Writer {
-    bytes: Vec<u8>,
+    bytes: Option<Vec<u8>>,
     position: usize,
     end: usize,
 }
 
 impl Writer {
-    pub(crate) fn new(bytes: usize) -> Result<Self, CodecError> {
+    pub(crate) fn new(bytes: usize, collect: bool) -> Result<Self, CodecError> {
         let end = bit_len(bytes)?;
         let mut output = Vec::new();
-        output
-            .try_reserve_exact(bytes)
-            .map_err(|_| CodecError::AllocationFailed)?;
+        if collect {
+            output
+                .try_reserve_exact(bytes)
+                .map_err(|_| CodecError::AllocationFailed)?;
+        }
         Ok(Self {
-            bytes: output,
+            bytes: collect.then_some(output),
             position: 0,
             end,
         })
@@ -80,20 +82,23 @@ impl Writer {
             return Err(CodecError::InvalidPadding);
         }
 
-        for shift in (padding..width).rev() {
-            if self.position % 8 == 0 {
-                self.bytes.push(0);
+        if let Some(bytes) = &mut self.bytes {
+            for (index, shift) in
+                (self.position..self.position + actual).zip((padding..width).rev())
+            {
+                if index % 8 == 0 {
+                    bytes.push(0);
+                }
+                bytes[index / 8] |= (((rank >> shift) & 1) as u8) << (7 - index % 8);
             }
-            self.bytes[self.position / 8] |=
-                (((rank >> shift) & 1) as u8) << (7 - self.position % 8);
-            self.position += 1;
         }
+        self.position += actual;
         Ok(())
     }
 
     pub(crate) fn finish(self) -> Result<Vec<u8>, CodecError> {
         if self.finished() {
-            Ok(self.bytes)
+            Ok(self.bytes.unwrap_or_default())
         } else {
             Err(CodecError::Truncated)
         }
@@ -107,7 +112,7 @@ mod tests {
     #[test]
     fn crosses_bytes_and_tracks_exhaustion() {
         let mut reader = Reader::new(&[0x41, 0xa1]).unwrap();
-        let mut writer = Writer::new(2).unwrap();
+        let mut writer = Writer::new(2, true).unwrap();
         for (width, expected, actual) in [(4, 4, 4), (3, 0, 3), (0, 0, 0), (4, 13, 4), (7, 4, 5)] {
             assert_eq!(reader.read(width), Ok((expected, actual)));
             writer.write(expected, width).unwrap();
@@ -128,7 +133,7 @@ mod tests {
                 let used = 16 - remaining;
                 let padding = width - remaining;
                 let mut reader = Reader::new(&[0xff, 0xff]).unwrap();
-                let mut writer = Writer::new(2).unwrap();
+                let mut writer = Writer::new(2, true).unwrap();
                 let (prefix, actual) = reader.read(used).unwrap();
                 assert_eq!(actual, used);
                 writer.write(prefix, used).unwrap();
