@@ -28,3 +28,7 @@ SOFTWARE.
 
 BLAKE3 is used for `.kfdb` header, manifest and chunk digests. The Rust package is dual-licensed
 under CC0-1.0 and Apache-2.0. The selected Cargo release is pinned in `Cargo.lock`.
+
+## Revision 2 transform dependencies
+
+RustCrypto chacha20poly1305 0.10.1, getrandom 0.3.4 and zeroize 1.8.2 offer MIT or Apache-2.0 licensing. The zstd 0.13.6 bindings and zstd-safe/zstd-sys use MIT or Apache-2.0; the bundled Zstandard C sources offer BSD-3-Clause or GPL-2.0. The build uses the permissive alternatives. The existing BLAKE3 dependency offers CC0-1.0, Apache-2.0 or Apache-2.0 with LLVM exception. Python reference dependencies are development tools. See their respective distributed notices and the locked Cargo metadata.

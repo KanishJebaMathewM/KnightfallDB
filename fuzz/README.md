@@ -43,3 +43,25 @@ The [Phase 1E Linux campaign](https://github.com/KanishJebaMathewM/KnightfallDB/
 | mutation | 10,824 | 9 | 649 | 390 |
 
 These are on-disk corpus counts, including retained seeds. RSS includes libFuzzer, sanitizer overhead and corpus memory. Coverage and counts can differ across campaigns. Longer coverage-guided runs and additional workload-scale tests remain useful before stabilizing the archive.
+
+The Phase 2 archive targets add `archive_header` for revision 1 and revision 2 structure and authorized replay, and `archive_transform` for bounded Zstandard streams assembled into valid outer frames. They share the Linux AddressSanitizer workflow and preserve the existing codec targets.
+
+
+## Phase 2B run
+
+Linux AddressSanitizer ran every target for 13 seconds of reported search, 130 seconds in total. Seed `1262891333` and the default 1,024-byte fuzz input cap apply. No crashes, timeouts or sanitizer findings were reported. The two archive targets executed 766,835 inputs between them. The whole campaign executed 6,377,853, most in the move-word target. [Hosted run](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53177535041)
+
+| Target | Executions | Seeds | Final corpus files | Peak RSS (MB) |
+| --- | ---: | ---: | ---: | ---: |
+| payload | 2,402 | 9 | 414 | 384 |
+| frame | 141,998 | 26 | 211 | 402 |
+| word | 5,236,174 | 48 | 61 | 474 |
+| boundary | 8,528 | 9 | 667 | 397 |
+| replay | 30,427 | 25 | 178 | 399 |
+| context | 83,695 | 9 | 229 | 394 |
+| limits | 98,171 | 9 | 231 | 398 |
+| mutation | 9,623 | 9 | 698 | 392 |
+| archive_header | 716,756 | 6 | 94 | 506 |
+| archive_transform | 50,079 | 2 | 931 | 438 |
+
+Peak RSS includes sanitizer and corpus overhead. A short seeded campaign supplies regression evidence but cannot establish absence of faults. Longer campaigns and broader archive workloads remain useful before stabilization.

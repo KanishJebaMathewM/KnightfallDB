@@ -12,6 +12,8 @@ use knightfall_codec::{
     CODEC_ID, CODEC_REVISION, CodecContext, CodecLimits, decode_binary, encode_binary,
 };
 
+pub mod profile;
+
 pub const CONTAINER_REVISION: u16 = 1;
 pub const HEADER_LEN: u64 = 40;
 pub const FOOTER_LEN: u64 = 56;
@@ -104,6 +106,12 @@ pub enum ArchiveErrorKind {
     Io,
     TemporaryFileCleanup,
     AllocationFailed,
+    InvalidKey,
+    KeyRequired,
+    Authentication,
+    Randomness,
+    Compression,
+    TransformLimit,
 }
 
 #[derive(Debug)]
@@ -162,6 +170,12 @@ impl ArchiveErrorKind {
             Self::Io => "file I/O failure",
             Self::TemporaryFileCleanup => "temporary archive cleanup failed",
             Self::AllocationFailed => "archive buffer allocation failed",
+            Self::InvalidKey => "invalid key file",
+            Self::KeyRequired => "archive key required",
+            Self::Authentication => "archive authentication failed",
+            Self::Randomness => "key or nonce generation failed",
+            Self::Compression => "compression or decompression failed",
+            Self::TransformLimit => "chunk exceeds transform limits",
         }
     }
 }
@@ -204,7 +218,11 @@ fn io_error(error: std::io::Error) -> ArchiveError {
     ArchiveError::new(ArchiveErrorKind::Io, error.to_string())
 }
 
-fn read_exact(file: &mut File, offset: u64, len: usize) -> Result<Vec<u8>, ArchiveError> {
+fn read_exact(
+    file: &mut (impl Read + Seek),
+    offset: u64,
+    len: usize,
+) -> Result<Vec<u8>, ArchiveError> {
     file.seek(SeekFrom::Start(offset)).map_err(io_error)?;
     let mut bytes = vec![0u8; len];
     file.read_exact(&mut bytes).map_err(|error| {
@@ -329,10 +347,13 @@ fn parse_header(bytes: &[u8], limits: &ArchiveLimits) -> Result<ArchiveHeader, A
 
 pub fn inspect_file(path: &Path, limits: &ArchiveLimits) -> Result<ArchiveMetadata, ArchiveError> {
     let mut file = File::open(path).map_err(io_error)?;
-    inspect(&mut file, limits)
+    inspect_reader(&mut file, limits)
 }
 
-fn inspect(file: &mut File, limits: &ArchiveLimits) -> Result<ArchiveMetadata, ArchiveError> {
+pub fn inspect_reader(
+    file: &mut (impl Read + Seek),
+    limits: &ArchiveLimits,
+) -> Result<ArchiveMetadata, ArchiveError> {
     let archive_len = file.seek(SeekFrom::End(0)).map_err(io_error)?;
     if archive_len < HEADER_LEN + FOOTER_LEN {
         return Err(ArchiveError::new(
@@ -606,7 +627,14 @@ fn create_temp(destination: &Path) -> Result<(PathBuf, File), ArchiveError> {
         let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let temp_name = format!(".{name}.tmp{}.{}.{}", std::process::id(), sequence, attempt);
         let temp = parent.join(temp_name);
-        match OpenOptions::new().write(true).create_new(true).open(&temp) {
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        match options.open(&temp) {
             Ok(file) => return Ok((temp, file)),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(io_error(error)),

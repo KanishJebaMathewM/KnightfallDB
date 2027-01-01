@@ -4,4 +4,4 @@
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Current development phase displayed by the CLI.
-pub const STATUS: &str = "Phase 1D: canonical binary game framing";
+pub const STATUS: &str = "Phase 2B: compressed and authenticated archive profiles";

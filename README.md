@@ -4,7 +4,7 @@
 
 KnightfallDB explores whether files and database records can be stored as sequences of legal chess moves and recovered byte for byte. At each board position, a fixed ordering gives every legal move a number. Choosing a move can represent bits. Replaying the same moves in the same order lets a decoder recover those choices. The project pairs this representation with a planned database and object store so applications can work with rows, files, and versions through familiar interfaces.
 
-**Current state** — The Rust chess adapter, bounded game lifecycle, and binary-to-chess codec are implemented. The CLI can save and recover bounded draft game blocks and revision-1 `.kfdb` archives. The archive storage engine is in draft; database API, object storage, and Studio remain planned. [Verified status](STATUS.md)
+**Current state** — The Rust chess adapter, bounded game lifecycle, and binary-to-chess codec are implemented. The CLI can save and recover bounded draft game blocks and revision-1 and revision-2 `.kfdb` archives. The archive storage engine is in draft; database API, object storage, and Studio remain planned. [Verified status](STATUS.md)
 
 ## How it works
 
@@ -42,7 +42,7 @@ Encoding can substantially increase storage size and requires CPU work on both r
 | Security and integrity | **Planned.** Authenticated storage profiles, project isolation, scoped keys, and verified restore on supported providers. |
 | Developer API and SDKs | **Planned.** A versioned REST API and TypeScript and Python clients. The CLI also encodes, decodes, and inspects draft game blocks. |
 | Dashboard and analytics | **Planned.** Studio for projects, SQL, stored objects, jobs, snapshots, and usage metrics. |
-| Portability and extensibility | **Planned.** Versioned archives, PGN export with an integrity sidecar, and separately versioned codec profiles. Self-hosting comes first. Hosted operation requires additional isolation and operations work. |
+| Portability and extensibility | **Draft archives implemented.** PGN export with an integrity sidecar remains planned. Self-hosting comes first. Hosted operation requires additional isolation and operations work. |
 
 Phase 0 established the Rust workspace, CLI, architecture proposals, and CI. Phase 1A added the legal-move adapter and independent move-set comparisons. Phase 1B added exact repetition, the independent halfmove clock, and deterministic game boundaries under `kf-experimental-termination-v1`. Independent python-chess comparisons cover both phases. Complete FIDE dead-position adjudication and PGN interoperability remain open. [Status and validation](STATUS.md) · [Phase 1B CI](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53117223027)
 
@@ -85,9 +85,9 @@ flowchart TB
 | Apache DataFusion and Apache Arrow | **Proposed.** DataFusion supplies SQL planning and execution. Arrow carries columnar batches from authorized snapshots. |
 | Rayon and Tokio | **Proposed.** Rayon runs CPU-bound chunk work. Tokio handles request and stream orchestration. |
 | Axum and OpenAPI | **Proposed.** Axum supplies the Rust HTTP boundary. OpenAPI makes the versioned contract reviewable and testable across SDKs. |
-| Zstandard | **Proposed.** Compresses suitable payloads before they are protected and chess-encoded. |
-| BLAKE3 | **Integrated in archive revision 1.** Supplies digests for detecting archive or chunk corruption; it is not authentication. |
-| XChaCha20-Poly1305 | **Proposed.** Supplies authenticated encryption for profiles that require confidentiality. |
+| Zstandard | **Integrated in revision 2.** Supports bounded compression and exact-length recovery. |
+| BLAKE3 | **Integrated.** Checks frame integrity and authenticates encrypted revision-2 manifests with a dedicated key. |
+| XChaCha20-Poly1305 | **Integrated in revision 2.** Authenticates independently encoded chunks. |
 | SvelteKit and WebAssembly | **Proposed.** SvelteKit supports Studio. WebAssembly could bring portable replay and inspection to browser tools. |
 
 Review proposed dependencies for maintenance, licensing, and compatibility before adoption. [Development guide](docs/development/guide.md)
@@ -175,3 +175,7 @@ The current engine offers work in chess algorithms, Rust systems programming, di
 Chess encoding alone provides no confidentiality. The security architecture is under development, and the current project is unsuitable for sensitive or mission-critical workloads. Storage integrations require authorization from the provider. [Security policy](SECURITY.md) · [Threat model](docs/security/threat-model.md)
 
 Licensed under **AGPL-3.0-only**. [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Secure archive profiles
+
+The CLI supports compressed and authenticated encrypted draft revision-2 archives alongside revision 1. Keyed recovery authenticates the manifest and each chunk before releasing plaintext, and decompression uses bounded output. The supplied key is separate from the archive. [CLI commands](crates/knightfall-cli/README.md) ? [Format](docs/specifications/container-v2.md) ? [Security model](docs/security/threat-model.md)

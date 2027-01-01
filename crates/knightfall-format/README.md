@@ -40,3 +40,9 @@ not a complete crash-durable publication protocol.
 
 See the [container specification](../../docs/specifications/container.md), [CLI guide](../knightfall-cli/README.md),
 and [BLAKE3 third-party notice](../../THIRD_PARTY_NOTICES.md).
+
+## Revision 2 archive profiles
+
+`profile::encode_file` adds raw, Zstandard, XChaCha20-Poly1305 and combined profiles. `ProfileReader` supports inspection, verification, individual chunks and ranges, with bounded resource controls. `profile::decode_file` validates and publishes a complete recovered file. `ArchiveKey` loads or generates a local 32-byte key file. Keep key material out of archives and logs.
+
+[Revision 2 wire specification](../../docs/specifications/container-v2.md) ? [CLI](../knightfall-cli/README.md) ? [Threat model](../../docs/security/threat-model.md)

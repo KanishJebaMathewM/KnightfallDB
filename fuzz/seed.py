@@ -39,3 +39,9 @@ for label, size, frame in rows(fixtures / "malformed-frames-v1.txt"):
 
 for word in (0, 0x4000, 0x5000, 0x7000, 0x8000, 0xffff):
     save("word", f"word-{word:04x}", word.to_bytes(2, "little"))
+
+archive_fixtures = root.parent / "crates" / "knightfall-format" / "fixtures"
+for label, _, frame in rows(archive_fixtures / "golden-archives.txt"):
+    save("archive_header", label, bytes.fromhex(frame))
+save("archive_transform", "truncated-zstd", bytes.fromhex("020328b52ffd"))
+save("archive_transform", "invalid-level", bytes.fromhex("01ff28b52ffd00"))

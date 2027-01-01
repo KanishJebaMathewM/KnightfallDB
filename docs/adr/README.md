@@ -20,3 +20,5 @@ The following proposals require the listed validation before stability commitmen
 - [Dependency licensing](0016-dependency-licensing.md)
 - [Dead-position termination](0017-dead-position-termination.md)
 - [Codec compatibility readiness](0018-codec-compatibility-readiness.md)
+
+- [Secure archive profiles](0019-secure-archive-profiles.md)

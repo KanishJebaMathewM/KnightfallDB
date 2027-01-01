@@ -51,3 +51,7 @@ Phase 1 validation must precede claiming PGN compatibility. Export normalized mo
 Import is a separate bounded parser. The proposed deterministic profile accepts the standard start and one mainline per game, checks legality and canonical ranks, verifies the result against termination policy, and rejects missing or unexpected games. Unsupported variations and ambiguous sidecars fail as archive errors. General PGN parsing and arbitrary PGN-to-payload recovery are outside the initial scope.
 
 References: [codec](chess-codec.md), [storage](../architecture/system.md), [security](../security/threat-model.md).
+
+## Revision 2
+
+[Revision 2](container-v2.md) separately versions compressed and authenticated encrypted profiles. Existing revision 1 readers and writers retain their original contract.

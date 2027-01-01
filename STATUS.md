@@ -1,3 +1,40 @@
+# Phase 2B status
+
+Draft revision 2 adds optional bounded Zstandard compression and XChaCha20-Poly1305 encryption with a separately keyed manifest authenticator. Revision 1 remains available unchanged. New archive payloads continue to be represented entirely by legal chess moves. The CLI adds profile selection, keyed verification and extraction, and local key generation.
+
+- [Revision 2 wire and authentication contract](docs/specifications/container-v2.md)
+- [Implementation decision](docs/adr/0019-secure-archive-profiles.md)
+- [CLI usage](crates/knightfall-cli/README.md)
+- [Threat model and key handling](docs/security/threat-model.md)
+
+## Phase 2B verification
+
+Phase 2A is merged as `c15a2dc`. Its existing archive behavior remains covered by the workspace suite. The new Python-generated v1 fixture is recovered by Rust and the Rust writer reproduces the fixture exactly. The Python reader also recovers a Rust-written v1 archive. The Phase 1 codec fixtures remain byte-for-byte unchanged.
+
+Independent verification uses python-chess 1.11.2, PyNaCl 1.6.2 (libsodium), Python Zstandard 0.25.0, and BLAKE3 1.0.8. Six golden archives cover both revisions, including an encrypted empty archive and a compressed encrypted archive with a partial final chunk. The reference confirms archive wire fields, authenticated AAD and manifest bytes, interop in both directions, and wrong-key rejection. Rust also passes the published XChaCha20-Poly1305 vector, exact-length and malformed-stream decompression tests, image/PDF/ZIP recovery, and no-clobber tests after a late frame failure. [Primitive vector](https://www.ietf.org/archive/id/draft-irtf-cfrg-xchacha-03.txt)
+
+The patched Windows, Linux and macOS matrix passed stable Rust and Rust 1.85 workspace checks and 52 default tests. Linux ran the original Phase 1 independent suites, including 2,381 frame comparisons and 17 malformed fixtures, and the archive differential test. The AddressSanitizer run passed ten targets with 6,377,853 executions in 130 reported seconds and no findings. Both Rust lockfiles passed against 1,728 RustSec advisories, and Gitleaks passed. The documentation check verified 364 relative links. The initial audit flagged zstd 0.13.3. The final lockfiles pin patched 0.13.6, and the code creates a fresh compression or decompression context per chunk. [Platform checks](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53177534912) · [Fuzz and audit](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53177535041) · [RustSec advisory](https://rustsec.org/advisories/RUSTSEC-2026-0391)
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo build --workspace --locked
+cargo build --workspace --release --locked
+cargo +1.85.0 check --workspace --all-targets --locked
+cargo +1.85.0 test --workspace --locked
+cargo test -p knightfall-chess --locked perft -- --nocapture
+cargo test --workspace --locked python_chess -- --ignored --nocapture
+python -m pip install -r crates/knightfall-format/fixtures/reference-requirements.txt
+cargo test -p knightfall-format --locked independent_archive_differential -- --ignored --nocapture
+cargo run --release --locked -p knightfall-format --example profile_benchmark
+cargo test -p knightfall-format --release --locked profile_stage_benchmark -- --ignored --nocapture
+```
+
+Local Windows checks use the GNU toolchain. The CLI compressed and encrypted a synthetic 1 MiB file into one 1,056-byte archive with four chunks, recovered all bytes as verified by `fc.exe /b`, and refused a wrong key without creating the destination. On 10 MiB of zeros, raw was 45,086,896 bytes, Zstandard was 6,848 bytes, encryption alone was 41,652,606 bytes, and Zstandard with encryption was 9,392 bytes. The [Phase 2B benchmark](benchmarks/codec/archive-profiles.md) records stage timing, pipeline throughput, compression, actual storage sizes, and sampled working sets.
+
+Phase 2C remains gated on review and merge. Preserve the two draft revisions and require verified immutable receipts, durable publication, and crash-recovery tests when introducing the filesystem storage layer and redb catalog.
+
 # Phase 2A status
 
 The revision-1 `.kfdb` format crate is implemented in draft form. It provides a 40-byte header,
