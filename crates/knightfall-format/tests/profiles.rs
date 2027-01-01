@@ -370,3 +370,41 @@ fn independent_archive_differential() {
         );
     }
 }
+
+#[test]
+fn portable_binary_inputs_recover_exactly() {
+    let temp = Temp::new();
+    let limits = ProfileLimits::default();
+    let key = fixture_key();
+    let source = temp.0.join("original");
+    let fixtures = [
+        (
+            "png",
+            "89504e470d0a1a0a0000000d49484452000000010000000108000000003a7e9b550000000a49444154789c63f80f0001010100b138f6140000000049454e44ae426082",
+        ),
+        (
+            "pdf",
+            "255044462d312e340a312030206f626a0a3c3c202f54797065202f436174616c6f67202f5061676573203220302052203e3e0a656e646f626a0a322030206f626a0a3c3c202f54797065202f5061676573202f436f756e742031202f4b696473205b33203020525d203e3e0a656e646f626a0a332030206f626a0a3c3c202f54797065202f50616765202f506172656e74203220302052202f4d65646961426f78205b3020302037322037325d203e3e0a656e646f626a0a787265660a3020340a303030303030303030302036353533352066200a30303030303030303039203030303030206e200a30303030303030303538203030303030206e200a30303030303030313135203030303030206e200a747261696c65720a3c3c202f53697a652034202f526f6f74203120302052203e3e0a7374617274787265660a3138340a2525454f460a",
+        ),
+        ("zip", "504b0506000000000000000000000000000000000000"),
+    ];
+    for (label, body) in fixtures {
+        let payload = bytes(body);
+        fs::write(&source, &payload).unwrap();
+        let archive = temp.0.join(label);
+        encode_file(
+            &source,
+            &archive,
+            ProfileOptions {
+                compression: Compression::Auto { level: 3 },
+                ..ProfileOptions::default()
+            },
+            Some(&key),
+            &limits,
+        )
+        .unwrap();
+        let mut reader =
+            ProfileReader::open(File::open(&archive).unwrap(), Some(&key), &limits).unwrap();
+        assert_eq!(reader.decode_chunk(0).unwrap(), payload);
+    }
+}
