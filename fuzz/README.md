@@ -26,3 +26,20 @@ cargo +nightly fuzz tmin frame fuzz/artifacts/frame/crash-ARTIFACT_HASH
 ```
 
 Repeat with the original toolchain and target for diagnosis. Use the original seed and corpus to reproduce a campaign, and a concrete artifact to reproduce a failing input. Convert minimized failures to named assertions against public APIs before closing the issue. Finite fuzz runs supply evidence about exercised paths. They cannot establish absence of faults. [Rust Fuzz Book](https://rust-fuzz.github.io/book/cargo-fuzz/setup.html)
+
+## Initial campaign
+
+The [Phase 1E Linux campaign](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53161011307) ran on x86_64 with rustc 1.103.0-nightly (`6537fe452`) and AddressSanitizer. Each target reported 13 seconds of execution, for 104 seconds in total, plus build and setup time. The targets executed 5,904,718 inputs. No crashes, timeouts, sanitizer findings or RSS-limit failures were reported. Most executions were in the small move-word target.
+
+| Target | Executions | Seed files | Final corpus files | Peak RSS reported by libFuzzer (MB) |
+| --- | ---: | ---: | ---: | ---: |
+| payload | 2,558 | 9 | 398 | 385 |
+| frame | 142,870 | 26 | 219 | 402 |
+| word | 5,530,679 | 48 | 61 | 475 |
+| boundary | 8,242 | 9 | 647 | 395 |
+| replay | 30,891 | 25 | 184 | 400 |
+| context | 86,848 | 9 | 237 | 395 |
+| limits | 91,806 | 9 | 236 | 399 |
+| mutation | 10,824 | 9 | 649 | 390 |
+
+These are on-disk corpus counts, including retained seeds. RSS includes libFuzzer, sanitizer overhead and corpus memory. Coverage and counts can differ across campaigns. Longer coverage-guided runs and additional workload-scale tests remain useful before stabilizing the archive.
