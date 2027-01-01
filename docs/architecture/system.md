@@ -1,21 +1,8 @@
 # System architecture proposal
 
-```mermaid
-flowchart LR
-  Client[CLI / Studio / SDK] --> API[Axum modular monolith]
-  IdP[OpenID Connect provider] --> API
-  API --> Control[Control plane: users, projects, policy]
-  API --> DB[Data plane: CRUD and objects]
-  API --> Query[DataFusion and Arrow]
-  Query --> DB
-  DB --> Catalog[redb catalog and snapshots]
-  DB --> Jobs[Bounded encoding jobs]
-  Jobs --> Codec[Codec registry and framing]
-  Jobs --> Store[Immutable chunk provider]
-  DB --> Store
-```
+The proposed server assembles the API, authorization, database and object services, query engine, worker pool and provider adapters in one process. The service boundary resolves principal, project, grants, work budgets and trace context before invoking the engine. The embedded engine can be used locally without HTTP. Object operations and database mutations share storage and the catalog but keep separate service contracts. Queries bind to an authorized database snapshot.
 
-The service boundary resolves principal, project, grants, resource budgets and trace context before entering the data plane. The embedded engine can be used locally without HTTP. Proposed dependencies flow API → database/object/query services → catalog/storage and codec interface. The chess adapter implements the codec policy atop a legal move generator. Container parsing targets the version registry. Lower layers never import API or provider-specific authorization code.
+Jobs use the storage and archive format contracts. Provider adapters implement the storage contract and are linked by server assembly. Archive formats compose transforms and the codec registry, and the chess codec uses the canonical chess adapter and game lifecycle. Codec work stays synchronous and independent of I/O, networking and identity. The [repository map](repository-map.md) shows planned dependencies, ownership and phase gates.
 
 ## Sources of truth
 

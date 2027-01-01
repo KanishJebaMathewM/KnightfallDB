@@ -1,33 +1,160 @@
 # KnightfallDB
 
-**Data beyond conventional storage.**
+> A Rust-powered database and object storage platform designed to encode arbitrary data into chess moves, with parallel processing, lossless recovery, secure storage, SQL queries, developer APIs, and analytics.
 
-KnightfallDB is an experimental database and object storage project exploring whether arbitrary bytes can be stored as legal chess move sequences while retaining exact recovery, portability, and predictable resource use. The project combines established reversible encoding and database techniques with a proposed storage engine whose authoritative payloads can be decoded from chess moves.
+KnightfallDB explores whether files and database records can be stored as sequences of legal chess moves and recovered byte for byte. At each board position, a fixed ordering gives every legal move a number. Choosing a move can represent bits. Replaying the same moves in the same order lets a decoder recover those choices. The project pairs this representation with a planned database and object store so applications can work with rows, files, and versions through familiar interfaces.
 
-Phase 1B adds deterministic, bounded game replay and a draft termination profile to the standard-chess adapter. The CLI reports development status. See [STATUS.md](STATUS.md) for verified results and [ROADMAP.md](ROADMAP.md) for release gates. Storage, SQL, authentication, encryption, and the dashboard are planned.
+**Current state** — The Rust chess adapter and bounded game lifecycle are implemented. The complete byte encoder and decoder, storage engine, API, and Studio are planned. [Verified status](STATUS.md)
 
-```sh
-cargo run --locked -p knightfall-cli -- status
-cargo run --locked -p knightfall-cli -- --version
-cargo test --locked --workspace
+## How it works
+
+This is the planned data path. Compression and authenticated encryption depend on the chosen storage profile. Decoding reverses the transforms, authenticates protected chunks, checks output bounds, and verifies integrity before returning recovered bytes.
+
+```mermaid
+flowchart LR
+    input["Input data"] --> chunks["Bounded chunks"]
+    chunks --> compress["Optional compression"]
+    compress --> seal["Authenticated encryption when configured"]
+    seal --> encode["Parallel chess encoding"]
+    encode --> store["Versioned encoded storage"]
+    store --> decode["Parallel chess decoding"]
+    decode --> restore["Authenticate, decrypt and decompress as applicable"]
+    restore --> verify["Verify integrity and reassemble in order"]
+    verify --> output["Recovered original bytes"]
 ```
 
-The proposed data plane separates a deterministic codec, a versioned binary format, and an embedded catalog. Small encoded records live in transactional storage. Large encoded chunks become visible through a committed manifest. DataFusion reads authorized snapshots via Arrow. The first target is a self-hosted, single-node engine.
+Moves within a game must be replayed in sequence because each move changes the next position. Independent chunks can be processed in parallel. Once a chunk is framed, its games can be replayed independently from the standard starting position. Workers can finish out of order while the reader restores chunk order. Lossless recovery is the central invariant: `decode(encode(data)) == data`. [Codec draft](docs/specifications/chess-codec.md) · [Container draft](docs/specifications/container.md)
 
-| Start here | Purpose |
+## Why build it?
+
+The project gives systems and information-theory research a concrete workload for testing reversible representations. It separates logical operations such as updating a row or reading a file version from how the bytes are stored. Versioned formats and independent readers could make datasets portable across installations. A familiar CLI, SQL interface, and object API would let developers use those datasets without learning chess.
+
+Encoding can substantially increase storage size and requires CPU work on both reads and writes. KnightfallDB has yet to demonstrate an advantage over conventional databases. Intended uses include structured application data, alternative object storage, portable archives, and versioned research datasets. It can also support database education and experiments in coding capacity and reversibility. The present project is a research implementation for disposable data.
+
+## Features and development status
+
+| Area | Status |
 | --- | --- |
-| [Product](docs/product/vision.md) | Use cases, boundaries, deployment, and studio requirements |
-| [Architecture](docs/architecture/system.md) | Components, streaming, persistence, and recovery |
-| [Chess codec](docs/specifications/chess-codec.md) | Canonical moves, rank mapping, and framing |
-| [Chess adapter](crates/knightfall-chess/README.md) | Canonical legal moves, lifecycle API, and independent comparisons |
-| [Container](docs/specifications/container.md) | Wire format, manifest, and PGN exchange |
-| [Database contract](docs/specifications/database.md) | Catalog, rows, transactions, and analytical queries |
-| [REST API](docs/api/rest.md) | Proposed resources, schemas, and retries |
-| [Threat model](docs/security/threat-model.md) | Trust boundaries and pre-release controls |
-| [Related work](docs/research/related-work.md) | Prior art, integration, and source licenses |
-| [Benchmarks](docs/benchmarks/methodology.md) | Capacity estimates and measurement plan |
-| [Operations](docs/operations/self-hosting.md) | Durability, backup, restore, and deployment |
-| [Decisions](docs/adr/README.md) | Proposed ADRs and review criteria |
-| [Development](docs/development/guide.md) | Toolchain, dependencies, and repository layout |
+| Chess encoding engine | **Implemented foundation.** Canonical legal move generation and replay normalize castling and handle en passant and promotions. Exact repetition, an independent halfmove clock, and the bounded experimental termination profile are implemented. Byte encoding and decoding are planned. |
+| Database service | **Planned.** Typed transactional records, constraints, versioned schemas, snapshots, and a bounded read-only SQL interface. |
+| Object storage service | **Planned.** Buckets, resumable uploads, verified downloads, immutable versions, and authorized storage providers. |
+| Parallel processing | **Planned.** Bounded encode/decode workers, ordered streaming, and cancellation. GB-scale support depends on measurements. |
+| Security and integrity | **Planned.** Authenticated storage profiles, project isolation, scoped keys, and verified restore on supported providers. |
+| Developer API and SDKs | **Planned.** A versioned REST API and TypeScript and Python clients. The existing CLI reports workspace status and version. |
+| Dashboard and analytics | **Planned.** Studio for projects, SQL, stored objects, jobs, snapshots, and usage metrics. |
+| Portability and extensibility | **Planned.** Versioned archives, PGN export with an integrity sidecar, and separately versioned codec profiles. Self-hosting comes first. Hosted operation requires additional isolation and operations work. |
 
-Encoded storage can expand data substantially. Chess encoding provides no confidentiality. File-size support and performance claims require measured evidence. See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the [GNU Affero General Public License v3.0 only](LICENSE).
+Phase 0 established the Rust workspace, CLI, architecture proposals, and CI. Phase 1A added the legal-move adapter and independent move-set comparisons. Phase 1B added exact repetition, the independent halfmove clock, and deterministic game boundaries under `kf-experimental-termination-v1`. Independent python-chess comparisons cover both phases. Complete FIDE dead-position adjudication and PGN interoperability remain open. [Status and validation](STATUS.md) · [Phase 1B CI](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53117223027)
+
+## System architecture
+
+The proposed service is a modular monolith with an embedded engine. Clients enter through the REST boundary, which resolves identity and project permissions. Queries read authorized database snapshots. The catalog controls which payload versions are visible through transactional metadata. The codec accepts bounded bytes or moves, and has no dependency on storage, identity, or networking.
+
+```mermaid
+flowchart TB
+    app["Developer applications"] --> sdk["TypeScript and Python SDKs"]
+    cli["CLI"] --> api
+    sdk --> api
+    studio["Knightfall Studio"] --> api
+    subgraph service["Proposed modular server"]
+        api["REST API"] --> auth["Authentication and authorization"]
+        auth --> db["Database service"]
+        auth --> object["Object storage service"]
+        auth --> query["Query engine"]
+        query --> db
+        db --> catalog["Transactional catalog and snapshots"]
+        object --> catalog
+        db --> jobs["Bounded parallel worker engine"]
+        object --> jobs
+        jobs --> format["Archive formats and transforms"]
+        format --> chess["Chess codec"]
+        jobs --> storage["Payload storage contract"]
+        storage --> provider["Encoded payload storage"]
+    end
+```
+
+[System design](docs/architecture/system.md) · [Repository and dependency map](docs/architecture/repository-map.md) · [Decision records](docs/adr/README.md)
+
+## Technology stack
+
+| Technology | Adoption and role |
+| --- | --- |
+| Rust | **Integrated.** A portable systems language with ownership and checked types for bounded replay and future parsers. |
+| cozy-chess | **Integrated.** Supplies legal move generation behind KnightfallDB's canonical standard-chess interface. |
+| redb | **Proposed.** Provides embedded transactions for the catalog and small encoded records. |
+| Apache DataFusion and Apache Arrow | **Proposed.** DataFusion supplies SQL planning and execution. Arrow carries columnar batches from authorized snapshots. |
+| Rayon and Tokio | **Proposed.** Rayon runs CPU-bound chunk work. Tokio handles request and stream orchestration. |
+| Axum and OpenAPI | **Proposed.** Axum supplies the Rust HTTP boundary. OpenAPI makes the versioned contract reviewable and testable across SDKs. |
+| Zstandard | **Proposed.** Compresses suitable payloads before they are protected and chess-encoded. |
+| BLAKE3 | **Proposed.** Supplies digests for detecting archive or chunk corruption. |
+| XChaCha20-Poly1305 | **Proposed.** Supplies authenticated encryption for profiles that require confidentiality. |
+| SvelteKit and WebAssembly | **Proposed.** SvelteKit supports Studio. WebAssembly could bring portable replay and inspection to browser tools. |
+
+Review proposed dependencies for maintenance, licensing, and compatibility before adoption. [Development guide](docs/development/guide.md)
+
+## Developer experience
+
+**Planned REST workflow.** These examples describe the proposed interface. The server and SDK packages are unpublished.
+
+- Create a project with `POST /v1/projects`. Issue a scoped, expiring key through `POST /v1/projects/{p}/keys`.
+- Insert a record through the table's records endpoint, then submit a read-only query such as `SELECT name FROM samples LIMIT 10` to `POST /v1/projects/{p}/query`.
+- Start an upload through `POST /v1/projects/{p}/uploads`, send parts, and complete the upload. Recover the original bytes with `GET /v1/projects/{p}/objects/{id}`.
+- Read job progress and project metrics through their scoped endpoints or view them in Studio.
+
+[Draft REST and SDK contract](docs/api/rest.md)
+
+## Getting started
+
+Install [Rust stable with rustup](https://rustup.rs/). The workspace is compatible with Rust 1.85, and the checked-in toolchain selects stable. Windows needs the MSVC C++ linker or the Windows GNU toolchain described in the [development guide](docs/development/guide.md).
+
+```sh
+git clone https://github.com/KanishJebaMathewM/KnightfallDB.git
+cd KnightfallDB
+cargo build --workspace --locked
+cargo test --workspace --locked
+cargo run --locked -p knightfall-cli -- status
+cargo run --locked -p knightfall-cli -- --version
+```
+
+The current status command prints the Phase 1A adapter milestone. [STATUS.md](STATUS.md) tracks the subsequent Phase 1B work.
+
+To run both independent reference tests, create and activate a development virtual environment, then run the commands below from the repository root. Use `KNIGHTFALL_TEST_PYTHON` to point the runner at a specific interpreter if needed.
+
+```sh
+python -m pip install --require-hashes -r crates/knightfall-chess/fixtures/reference-requirements.txt
+cargo test -p knightfall-chess --locked python_chess_differential -- --ignored --nocapture
+```
+
+[Adapter and reference instructions](crates/knightfall-chess/README.md)
+
+## Roadmap and repository structure
+
+**Next milestone: Phase 1C.** Verify rank mapping, bounded framing, and exact byte recovery with independent fixtures. Later phases cover the archive, durable persistence, streaming, database and object services, API, Studio, and deployment. [Full roadmap](ROADMAP.md)
+
+```text
+crates/      Rust workspace and planned engine boundaries
+apps/        Studio and documentation site plans
+sdk/         TypeScript and Python client plans
+codecs/      Alternative profile proposals
+providers/  Storage adapter plans
+docs/       Specifications, architecture, ADRs, and operating guides
+tests/      Shared fixture and cross-component test plans
+benchmarks/ Reproducible performance suite plans
+fuzz/       Bounded parser test plans
+examples/   Planned runnable usage examples
+deploy/     Planned self-hosting recipes
+scripts/    Contributor automation plans
+assets/     Asset and branding guidance
+```
+
+Only `knightfall-core`, `knightfall-chess`, and `knightfall-cli` build today. [Complete component inventory](docs/architecture/repository-map.md)
+
+## Contributing
+
+The current engine offers work in chess algorithms, Rust systems programming, differential tests, and documentation. The roadmap also identifies future contributions in database internals, storage and recovery, performance, security engineering, and developer tooling. Use reproducible fixtures and measurements so others can verify the result. [Contributing guide](CONTRIBUTING.md) · [Development guide](docs/development/guide.md)
+
+## Security and licensing
+
+Chess encoding alone provides no confidentiality. The security architecture is under development, and the current project is unsuitable for sensitive or mission-critical workloads. Storage integrations require authorization from the provider. [Security policy](SECURITY.md) · [Threat model](docs/security/threat-model.md)
+
+Licensed under **AGPL-3.0-only**. [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
