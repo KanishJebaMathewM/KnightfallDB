@@ -1,8 +1,47 @@
-# Phase 1D status
+# Phase 1E status
+
+Phase 1E adds bounded coverage-guided fuzzing, seeded Rust properties, expanded independent frame comparisons, and targeted performance and memory changes. The binary paths use one game of transient state instead of collecting a second normalized-move representation. The move adapter visits canonical destination buckets in numeric order and reuses its move buffer. Draft codec 1/1 and the existing golden bytes are the comparison contract.
+
+- [Benchmark and storage capacity study](benchmarks/codec/hardening.md)
+- [Fuzzing and crash reproduction](fuzz/README.md)
+- [Codec resource safety review](docs/security/codec-review.md)
+- [Independent chunk processing design](docs/architecture/parallel-codec.md)
+- [Decision to retain draft codec status](docs/adr/0018-codec-compatibility-readiness.md)
+
+## Phase 1E verification
+
+Stable Windows GNU and Rust 1.85 GNU passed the 39 default workspace tests, comprising the existing chess and CLI tests, the codec tests, and 417 seeded property cases within one test. Local checks also passed formatting (including the isolated fuzz workspace), Clippy, locked debug and release builds, standalone perft, and the independent references. The hosted Windows, Linux and macOS matrix verified stable and Rust 1.85. The Linux Python reference matched 2,381 canonical frames totalling 155,452 bytes, and both implementations rejected 17 shared malformed frames. Three new golden frames cover legal castling, en passant and promotion while the Phase 1D fixtures stay byte-for-byte unchanged. The existing exhaustive move-word check remains active.
+
+The hosted [AddressSanitizer campaign and audits](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53161011307) executed 5,904,718 inputs across eight targets in 104 seconds of reported fuzzing, with no crashes or sanitizer findings. The job passed RustSec audit on both lockfiles against 1,728 loaded advisories. Redacted Gitleaks scans passed for repository history and the staged diff, and the hosted scan found no leaks. The local Markdown check verified 337 relative targets. See the [campaign statistics](fuzz/README.md#initial-campaign).
+
+The stable workspace introduces no dependencies. The isolated fuzz workspace pins libfuzzer-sys 0.4.12, licensed under `(MIT OR Apache-2.0) AND NCSA`. Its build and support crates have permissive options reflected in the locked metadata. The RustSec and cargo-fuzz binaries are tooling. Proptest 1.6.0 is MIT/Apache-2.0 and declares Rust 1.65; the project uses seeded standalone properties so the stable workspace can keep its existing dependency tree. Criterion 0.5.1 is MIT/Apache-2.0 and leaves its Rust floor undeclared; the `Instant` harness supplies the repeated measurements and per-stage timing required here.
+
+```sh
+cargo fmt --all -- --check
+cargo fmt --manifest-path fuzz/Cargo.toml --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo build --workspace --locked
+cargo build --release --locked --workspace --examples
+cargo build --release --locked --workspace
+cargo test -p knightfall-chess --locked perft -- --nocapture
+cargo test --workspace --locked python_chess -- --ignored --nocapture
+cargo +1.85.0 check --workspace --all-targets --locked
+cargo +1.85.0 test --workspace --locked
+cargo metadata --manifest-path fuzz/Cargo.toml --locked --format-version 1
+```
+
+Local Windows-validation commands select `+stable-x86_64-pc-windows-gnu` and `+1.85.0-x86_64-pc-windows-gnu`. The fuzz and audit reproduction commands are in the fuzz guide and workflow. [Hosted platform checks](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53161011234)
+
+The release benchmark verified all six data classes and workloads through 1 MiB. At 1 MiB, Phase 1E recovered and encoded approximately 93?115 kB/s end to end without changing the measured 3.972?4.300? framing expansion. The controlled 64 KiB comparison measured 2.56?2.99? higher direct round-trip throughput for the tested samples. The Windows 1 MiB zero-filled CLI comparison measured a 23.9% reduction in peak encode working set and 33.7% in peak decode working set, with identical output files and frames. The worker experiment measured 2.211? speedup at four workers on the host, with fixed ordinal output. See the [full performance and scalability report](benchmarks/codec/hardening.md).
+
+Phase 2 archive engineering can build against this versioned draft after Phase 1E review and merge. Production compatibility, authenticated integrity, and durability require archive-level evidence. Phase 2 remains unstarted.
+
+## Phase 1D validation
 
 The [draft binary game frame](docs/specifications/game-framing.md) is implemented for codec 1/1. The frame stores little-endian game and ply counts and packed normalized move words. The caller supplies the byte length, codec version, and fixed termination profile. The parser checks available frame bytes, structural fields, allocation limits and replay budgets. Public parsing and decoding validate legal and encodable ranks, required game boundaries, final zero padding and full consumption. The CLI writes or reads one bounded block and requires a new output path.
 
-## Verification
+### Verification
 
 Windows GNU with stable Rust 1.100.1 passed formatting, Clippy with warnings denied, all 37 default workspace tests, perft, locked debug and release builds, and all four independent Python reference tests. Rust 1.85.0 passed the locked all-targets workspace check and all 37 default tests. The [hosted CI matrix](https://github.com/KanishJebaMathewM/KnightfallDB/actions/workflows/ci.yml) covers Windows, Linux and macOS, with the independent Python comparison on Linux.
 

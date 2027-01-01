@@ -208,33 +208,19 @@ fn check_rank(rank: usize, capacity: usize) -> Result<(), CodecError> {
 
 /// Encodes bytes under draft codec 1/1 using standard games and canonical move ranks.
 pub fn encode_chunk(input: &[u8], limits: &CodecLimits) -> Result<EncodedChunk, CodecError> {
-    limit(input.len(), limits.max_input_bytes, Resource::InputBytes)?;
-    let mut reader = Reader::new(input)?;
     let mut games = Vec::new();
-    let mut total_moves = 0;
-    while !reader.finished() {
-        let game_count = add(games.len(), 1)?;
-        check_size(game_count, add(total_moves, 1)?, limits)?;
-        let mut game = new_game()?;
-        while !reader.finished() && game.outcome() == GameOutcome::Ongoing {
-            total_moves = add(total_moves, 1)?;
-            check_size(game_count, total_moves, limits)?;
-            let moves = game.position().legal_moves()?;
-            let width = capacity(moves.len())?;
-            let (rank, _) = reader.read(width)?;
-            let mv = *moves.get(rank).ok_or(CodecError::InternalInvariant)?;
-            game.play(mv)?;
-        }
+    encode_games(input, limits, |history, _| {
         let mut moves = Vec::new();
         moves
-            .try_reserve_exact(game.history().len())
+            .try_reserve_exact(history.len())
             .map_err(|_| CodecError::AllocationFailed)?;
-        moves.extend_from_slice(game.history());
+        moves.extend_from_slice(history);
         games
             .try_reserve(1)
             .map_err(|_| CodecError::AllocationFailed)?;
         games.push(moves);
-    }
+        Ok(())
+    })?;
     Ok(EncodedChunk {
         codec_id: CODEC_ID,
         revision: CODEC_REVISION,
@@ -242,6 +228,40 @@ pub fn encode_chunk(input: &[u8], limits: &CodecLimits) -> Result<EncodedChunk, 
         payload_len: input.len(),
         games,
     })
+}
+
+fn encode_games(
+    input: &[u8],
+    limits: &CodecLimits,
+    mut on_game: impl FnMut(&[NormalizedMove], usize) -> Result<(), CodecError>,
+) -> Result<usize, CodecError> {
+    limit(input.len(), limits.max_input_bytes, Resource::InputBytes)?;
+    let mut reader = Reader::new(input)?;
+    if reader.finished() {
+        return Ok(0);
+    }
+    let mut game_count = 0;
+    let mut total_moves = 0;
+    let mut game = new_game()?;
+    let mut choices = Vec::new();
+    while !reader.finished() {
+        game_count = add(game_count, 1)?;
+        check_size(game_count, add(total_moves, 1)?, limits)?;
+        while !reader.finished() && game.outcome() == GameOutcome::Ongoing {
+            total_moves = add(total_moves, 1)?;
+            check_size(game_count, total_moves, limits)?;
+            game.position().legal_moves_into(&mut choices)?;
+            let width = capacity(choices.len())?;
+            let (rank, _) = reader.read(width)?;
+            let mv = *choices.get(rank).ok_or(CodecError::InternalInvariant)?;
+            game.play(mv)?;
+        }
+        on_game(game.history(), total_moves)?;
+        if !reader.finished() {
+            game.reset();
+        }
+    }
+    Ok(game_count)
 }
 
 /// Replays and validates a chunk, returning bytes only after complete canonical recovery.
@@ -263,7 +283,7 @@ fn replay_chunk(
             Err(CodecError::TrailingData)
         };
     }
-    let expected_bits = bit_len(chunk.payload_len)?;
+    bit_len(chunk.payload_len)?;
     let mut total_moves = 0;
     for moves in &chunk.games {
         if moves.is_empty() {
@@ -273,45 +293,77 @@ fn replay_chunk(
         check_size(chunk.games.len(), total_moves, limits)?;
         limit(total_moves, limits.max_decode_work, Resource::DecodeWork)?;
     }
-    if total_moves == 0 {
-        return Err(CodecError::Truncated);
+    let mut replay = Replay::new(chunk.payload_len, total_moves, collect)?;
+    for (index, moves) in chunk.games.iter().enumerate() {
+        replay.play_game(
+            moves.iter().copied().map(Ok),
+            index + 1 == chunk.games.len(),
+        )?;
     }
-    // Even all possible normalized move values fit in a u16, so each ply
-    // contributes at most 16 bits. Check before reserving the output.
-    if expected_bits > multiply(total_moves, bits::MAX_RANK_BITS)? {
-        return Err(CodecError::PayloadLengthMismatch);
+    replay.finish()
+}
+
+struct Replay {
+    game: Game,
+    choices: Vec<NormalizedMove>,
+    writer: Writer,
+}
+
+impl Replay {
+    fn new(payload_len: usize, moves: usize, collect: bool) -> Result<Self, CodecError> {
+        if moves == 0 && payload_len != 0 {
+            return Err(CodecError::Truncated);
+        }
+        // Each ply contributes at most 16 bits. Check before reserving output.
+        if bit_len(payload_len)? > multiply(moves, bits::MAX_RANK_BITS)? {
+            return Err(CodecError::PayloadLengthMismatch);
+        }
+        Ok(Self {
+            game: new_game()?,
+            choices: Vec::new(),
+            writer: Writer::new(payload_len, collect)?,
+        })
     }
-    let mut writer = Writer::new(chunk.payload_len, collect)?;
-    for (game_index, moves) in chunk.games.iter().enumerate() {
-        if writer.finished() {
+
+    fn play_game(
+        &mut self,
+        moves: impl Iterator<Item = Result<NormalizedMove, CodecError>>,
+        last: bool,
+    ) -> Result<(), CodecError> {
+        if self.writer.finished() {
             return Err(CodecError::TrailingData);
         }
-        let mut game = new_game()?;
-        for &mv in moves {
-            if writer.finished() {
+        for mv in moves {
+            let mv = mv?;
+            if self.writer.finished() {
                 return Err(CodecError::TrailingData);
             }
-            let outcome = game.outcome();
+            let outcome = self.game.outcome();
             if outcome != GameOutcome::Ongoing {
                 return Err(CodecError::TerminalGame(outcome));
             }
-            let choices = game.position().legal_moves()?;
-            let width = capacity(choices.len())?;
-            let rank = choices
+            self.game.position().legal_moves_into(&mut self.choices)?;
+            let width = capacity(self.choices.len())?;
+            let rank = self
+                .choices
                 .binary_search(&mv)
                 .map_err(|_| MoveError::IllegalMove(mv))?;
             check_rank(rank, width)?;
-            writer.write(rank, width)?;
-            game.play(mv)?;
+            self.writer.write(rank, width)?;
+            self.game.play(mv)?;
         }
-        if !writer.finished()
-            && game_index + 1 < chunk.games.len()
-            && game.outcome() == GameOutcome::Ongoing
-        {
-            return Err(CodecError::InvalidGameBoundary);
+        if !last && !self.writer.finished() {
+            if self.game.outcome() == GameOutcome::Ongoing {
+                return Err(CodecError::InvalidGameBoundary);
+            }
+            self.game.reset();
         }
+        Ok(())
     }
-    writer.finish()
+
+    fn finish(self) -> Result<Vec<u8>, CodecError> {
+        self.writer.finish()
+    }
 }
 
 #[cfg(test)]

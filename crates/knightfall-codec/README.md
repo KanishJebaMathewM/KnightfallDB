@@ -32,7 +32,7 @@ Every configured limit must be satisfied. Encoded bytes count one native Rust ve
 
 ## Binary frames
 
-`encode_binary` encodes and serializes an input slice. `serialize_frame` validates and serializes a caller-supplied chunk. `parse_frame` checks the wire layout and replays the games before returning the in-memory chunk. `decode_binary` checks the same structure and returns bytes in one replay. Pass a `CodecContext` from the caller, for example `CodecContext::v1(expected_bytes)`. The `pack_move_word` and `unpack_move_word` helpers handle numeric fields, with positional legality checked during replay.
+`encode_binary` encodes and serializes an input slice. `serialize_frame` validates and serializes a caller-supplied chunk. `parse_frame` checks the wire layout and replays the games before returning the in-memory chunk. `decode_binary` validates the same structure over borrowed words and returns bytes in one replay. The direct binary paths avoid retaining all normalized moves. Pass a `CodecContext` from the caller, for example `CodecContext::v1(expected_bytes)`. The `pack_move_word` and `unpack_move_word` helpers handle numeric fields, with positional legality checked during replay.
 
 A `FrameError` identifies invalid structural fields. The existing chess and codec errors cover legality, padding, rank, termination and exact payload exhaustion. The parser checks actual byte availability before per-game allocation. Its framing admission limits and the existing representation and replay limits apply independently. See the [wire layout](../../docs/specifications/game-framing.md).
 
@@ -44,4 +44,4 @@ cargo run --locked --release -p knightfall-codec --example round_trip -- --text 
 cargo run --locked --release -p knightfall-codec --example round_trip -- --file path/to/small-file
 ```
 
-The example prints canonical coordinate moves for inputs up to 64 bytes. Read the [codec specification](../../docs/specifications/chess-codec.md), [lifecycle policy](../../docs/specifications/game-lifecycle.md), [reference guide](fixtures/README.md) and [benchmark results](../../benchmarks/codec/README.md). The [CLI](../knightfall-cli/README.md) can write and recover a portable block. Compatibility and strict FIDE adjudication remain open.
+The example prints canonical coordinate moves for inputs up to 64 bytes. Read the [codec specification](../../docs/specifications/chess-codec.md), [lifecycle policy](../../docs/specifications/game-lifecycle.md), [reference guide](fixtures/README.md) and [benchmark results](../../benchmarks/codec/README.md). The [CLI](../knightfall-cli/README.md) can write and recover a portable block. See the [compatibility decision](../../docs/adr/0018-codec-compatibility-readiness.md), [fuzzing guide](../../fuzz/README.md), and [resource safety review](../../docs/security/codec-review.md). Strict FIDE adjudication remains open.

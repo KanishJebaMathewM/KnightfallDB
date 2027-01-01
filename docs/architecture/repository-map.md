@@ -104,7 +104,7 @@ flowchart TD
 | [`benchmarks/storage`](../../benchmarks/storage/README.md) | 2 onward | Measures durable writes, manifest publication, reads and recovery on supported providers. |
 | [`benchmarks/query`](../../benchmarks/query/README.md) | 5 onward | Measures authorized scans, decode cost and SQL throughput on fixed schemas and snapshots. |
 | [`benchmarks/streaming`](../../benchmarks/streaming/README.md) | 3 onward | Measures ordered streaming throughput and memory under concurrency, cancellation and slow I/O. |
-| [`fuzz`](../../fuzz/README.md) | 1C onward | Holds bounded malformed-input harnesses for codec and format parsers, then other exposed parsers as implemented. |
+| [`fuzz`](../../fuzz/README.md) | 1C onward | Runs bounded libFuzzer campaigns over codec and frame APIs with deterministic seed generation. |
 | [`deploy`](../../deploy/README.md) | 7 and 10 | Groups deployable recipes once the service has validated startup, storage and operator controls. |
 | [`deploy/docker`](../../deploy/docker/README.md) | 7 and 10 | Packages the server once a deployable binary exists and defines safe runtime ownership and filesystem requirements. |
 | [`deploy/compose`](../../deploy/compose/README.md) | 7 and 10 | Provides a repeatable local arrangement for the server, persistent data path and optional TLS proxy. |

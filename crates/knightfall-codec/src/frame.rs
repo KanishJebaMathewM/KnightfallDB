@@ -4,8 +4,8 @@ use std::{error::Error, fmt};
 
 use crate::{
     CODEC_ID, CODEC_REVISION, CodecError, CodecLimits, EncodedChunk, GAME_PLY_LIMIT,
-    NormalizedMove, Resource, TERMINATION_PROFILE, add, check_size, decode_chunk, encode_chunk,
-    limit, multiply, replay_chunk,
+    NormalizedMove, Replay, Resource, TERMINATION_PROFILE, add, check_size, encode_games, limit,
+    multiply, replay_chunk,
 };
 
 const COUNT_BYTES: usize = 4;
@@ -134,10 +134,37 @@ pub fn parse_frame(
 
 /// Encodes a bounded payload directly to the canonical binary game representation.
 pub fn encode_binary(input: &[u8], limits: &CodecLimits) -> Result<Vec<u8>, CodecError> {
+    limit(input.len(), limits.max_input_bytes, Resource::InputBytes)?;
     limit(input.len(), limits.max_output_bytes, Resource::OutputBytes)?;
-    let chunk = encode_chunk(input, limits)?;
-    let size = frame_size(&chunk, limits)?;
-    write_frame(&chunk, size)
+    limit(COUNT_BYTES, limits.max_frame_bytes, Resource::FrameBytes)?;
+    // A capacity hint from measured 1 MiB frames; the actual wire size is checked below.
+    let estimate = input.len().saturating_mul(5).saturating_add(COUNT_BYTES);
+    let mut frame = Vec::new();
+    frame
+        .try_reserve_exact(estimate.min(limits.max_frame_bytes))
+        .map_err(|_| CodecError::AllocationFailed)?;
+    frame.resize(COUNT_BYTES, 0);
+    let count = encode_games(input, limits, |moves, total_moves| {
+        check_plies(moves.len(), limits)?;
+        limit(total_moves, limits.max_decode_work, Resource::DecodeWork)?;
+        let size = add(frame.len(), multiply(WORD_BYTES, add(1, moves.len())?)?)?;
+        limit(size, limits.max_frame_bytes, Resource::FrameBytes)?;
+        if size > frame.capacity() {
+            let capacity = frame
+                .capacity()
+                .saturating_mul(2)
+                .max(size)
+                .min(limits.max_frame_bytes);
+            frame
+                .try_reserve_exact(capacity - frame.len())
+                .map_err(|_| CodecError::AllocationFailed)?;
+        }
+        append_game(&mut frame, moves)?;
+        Ok(())
+    })?;
+    let count = u32::try_from(count).map_err(|_| CodecError::ArithmeticOverflow)?;
+    frame[..COUNT_BYTES].copy_from_slice(&count.to_le_bytes());
+    Ok(frame)
 }
 
 /// Parses and recovers the payload in one semantic replay.
@@ -146,8 +173,15 @@ pub fn decode_binary(
     context: &CodecContext<'_>,
     limits: &CodecLimits,
 ) -> Result<Vec<u8>, CodecError> {
-    let chunk = read_frame(bytes, *context, limits)?;
-    decode_chunk(&chunk, limits)
+    let frame = FrameReader::new(bytes, *context, limits)?;
+    let moves = frame.visit(limits, |_, words| {
+        word_moves(words).try_for_each(|mv| mv.map(drop))
+    })?;
+    let mut replay = Replay::new(context.payload_len, moves, true)?;
+    frame.visit(limits, |last, words| {
+        replay.play_game(word_moves(words), last)
+    })?;
+    replay.finish()
 }
 
 fn check_plies(count: usize, limits: &CodecLimits) -> Result<(), CodecError> {
@@ -186,13 +220,18 @@ fn write_frame(chunk: &EncodedChunk, size: usize) -> Result<Vec<u8>, CodecError>
         .map_err(|_| CodecError::AllocationFailed)?;
     bytes.extend_from_slice(&count.to_le_bytes());
     for game in &chunk.games {
-        let plies = u16::try_from(game.len()).map_err(|_| CodecError::ArithmeticOverflow)?;
-        bytes.extend_from_slice(&plies.to_le_bytes());
-        for &mv in game {
-            bytes.extend_from_slice(&pack_move_word(mv).to_le_bytes());
-        }
+        append_game(&mut bytes, game)?;
     }
     Ok(bytes)
+}
+
+fn append_game(bytes: &mut Vec<u8>, moves: &[NormalizedMove]) -> Result<(), CodecError> {
+    let plies = u16::try_from(moves.len()).map_err(|_| CodecError::ArithmeticOverflow)?;
+    bytes.extend_from_slice(&plies.to_le_bytes());
+    for &mv in moves {
+        bytes.extend_from_slice(&pack_move_word(mv).to_le_bytes());
+    }
+    Ok(())
 }
 
 fn read_frame(
@@ -200,58 +239,21 @@ fn read_frame(
     context: CodecContext<'_>,
     limits: &CodecLimits,
 ) -> Result<EncodedChunk, CodecError> {
-    limit(bytes.len(), limits.max_frame_bytes, Resource::FrameBytes)?;
-    context.validate(limits)?;
-    crate::bits::bit_len(context.payload_len)?;
-    let (header, mut remaining) = bytes
-        .split_first_chunk::<COUNT_BYTES>()
-        .ok_or(FrameError::TruncatedHeader)?;
-    let count =
-        usize::try_from(u32::from_le_bytes(*header)).map_err(|_| CodecError::ArithmeticOverflow)?;
-    limit(count, limits.max_games, Resource::Games)?;
-    // Every declared game needs a count word and at least one move word.
-    if count > remaining.len() / (2 * WORD_BYTES) {
-        return Err(FrameError::ImpossibleGameCount.into());
-    }
-    if count == 0 && context.payload_len != 0 {
-        return Err(CodecError::Truncated);
-    }
-    if count != 0 && context.payload_len == 0 {
-        return Err(CodecError::TrailingData);
-    }
-    check_totals(count, count, limits)?;
+    let frame = FrameReader::new(bytes, context, limits)?;
     let mut games = Vec::new();
     games
-        .try_reserve_exact(count)
+        .try_reserve_exact(frame.count)
         .map_err(|_| CodecError::AllocationFailed)?;
-    let mut moves = 0;
-    for index in 0..count {
-        let (header, body) = remaining
-            .split_first_chunk::<WORD_BYTES>()
-            .ok_or(FrameError::TruncatedGame)?;
-        let plies = usize::from(u16::from_le_bytes(*header));
-        check_plies(plies, limits)?;
-        let (words, rest) = body
-            .split_at_checked(multiply(plies, WORD_BYTES)?)
-            .ok_or(FrameError::TruncatedGame)?;
-        let games_left = count - index - 1;
-        if games_left > rest.len() / (2 * WORD_BYTES) {
-            return Err(FrameError::TruncatedGame.into());
-        }
-        moves = add(moves, plies)?;
-        check_totals(count, add(moves, games_left)?, limits)?;
+    frame.visit(limits, |_, words| {
         let mut game = Vec::new();
-        game.try_reserve_exact(plies)
+        game.try_reserve_exact(words.len() / WORD_BYTES)
             .map_err(|_| CodecError::AllocationFailed)?;
-        for pair in words.chunks_exact(WORD_BYTES) {
-            game.push(unpack_move_word(u16::from_le_bytes([pair[0], pair[1]]))?);
+        for mv in word_moves(words) {
+            game.push(mv?);
         }
         games.push(game);
-        remaining = rest;
-    }
-    if !remaining.is_empty() {
-        return Err(CodecError::TrailingData);
-    }
+        Ok(())
+    })?;
     Ok(EncodedChunk {
         codec_id: context.codec_id,
         revision: context.revision,
@@ -259,4 +261,76 @@ fn read_frame(
         payload_len: context.payload_len,
         games,
     })
+}
+
+fn word_moves(words: &[u8]) -> impl Iterator<Item = Result<NormalizedMove, CodecError>> + '_ {
+    words
+        .chunks_exact(WORD_BYTES)
+        .map(|pair| unpack_move_word(u16::from_le_bytes([pair[0], pair[1]])))
+}
+
+struct FrameReader<'a> {
+    body: &'a [u8],
+    count: usize,
+}
+
+impl<'a> FrameReader<'a> {
+    fn new(
+        bytes: &'a [u8],
+        context: CodecContext<'_>,
+        limits: &CodecLimits,
+    ) -> Result<Self, CodecError> {
+        limit(bytes.len(), limits.max_frame_bytes, Resource::FrameBytes)?;
+        context.validate(limits)?;
+        crate::bits::bit_len(context.payload_len)?;
+        let (header, body) = bytes
+            .split_first_chunk::<COUNT_BYTES>()
+            .ok_or(FrameError::TruncatedHeader)?;
+        let count = usize::try_from(u32::from_le_bytes(*header))
+            .map_err(|_| CodecError::ArithmeticOverflow)?;
+        limit(count, limits.max_games, Resource::Games)?;
+        // Every declared game needs a count word and at least one move word.
+        if count > body.len() / (2 * WORD_BYTES) {
+            return Err(FrameError::ImpossibleGameCount.into());
+        }
+        if count == 0 && context.payload_len != 0 {
+            return Err(CodecError::Truncated);
+        }
+        if count != 0 && context.payload_len == 0 {
+            return Err(CodecError::TrailingData);
+        }
+        check_totals(count, count, limits)?;
+        Ok(Self { body, count })
+    }
+
+    fn visit(
+        &self,
+        limits: &CodecLimits,
+        mut on_game: impl FnMut(bool, &'a [u8]) -> Result<(), CodecError>,
+    ) -> Result<usize, CodecError> {
+        let mut remaining = self.body;
+        let mut moves = 0;
+        for index in 0..self.count {
+            let (header, body) = remaining
+                .split_first_chunk::<WORD_BYTES>()
+                .ok_or(FrameError::TruncatedGame)?;
+            let plies = usize::from(u16::from_le_bytes(*header));
+            check_plies(plies, limits)?;
+            let (words, rest) = body
+                .split_at_checked(multiply(plies, WORD_BYTES)?)
+                .ok_or(FrameError::TruncatedGame)?;
+            let games_left = self.count - index - 1;
+            if games_left > rest.len() / (2 * WORD_BYTES) {
+                return Err(FrameError::TruncatedGame.into());
+            }
+            moves = add(moves, plies)?;
+            check_totals(self.count, add(moves, games_left)?, limits)?;
+            on_game(games_left == 0, words)?;
+            remaining = rest;
+        }
+        if !remaining.is_empty() {
+            return Err(CodecError::TrailingData);
+        }
+        Ok(moves)
+    }
 }

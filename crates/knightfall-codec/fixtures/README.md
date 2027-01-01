@@ -23,4 +23,10 @@ cargo test -p knightfall-codec --locked --test frames
 cargo test -p knightfall-codec --locked python_chess_frame_differential -- --ignored --nocapture
 ```
 
-Review fixture diffs against the wire contract before accepting changes. Phase 1E owns the decision to stabilize the format.
+Review fixture diffs against the wire contract before accepting changes. The Phase 1E [compatibility decision](../../../docs/adr/0018-codec-compatibility-readiness.md) keeps the format draft.
+
+## Phase 1E verification
+
+[hardening-frames-v1.txt](hardening-frames-v1.txt) adds independent profiles containing an actual promotion, en passant capture, and castle. Their payloads are 80-byte draws 3, 8, and 11 (zero-indexed) from Python `random.Random(0x4B463145)`. The reference confirms each named event from the game state before emitting its fixture. The test checks existing Phase 1D fixtures unchanged and compares the new corpus with fresh independent output.
+
+The expanded comparison adds 2,048 seeded short cases and two larger cases of 2 KiB and 4 KiB to the 331 original cases. Set `KNIGHTFALL_REFERENCE_CASES` to an explicit number for additional local runs. `KNIGHTFALL_PROPERTY_SEED` selects a decimal u32 seed for the separate Rust property suite.
