@@ -1,6 +1,6 @@
 # ADR 3 · Canonical move order
 
-Status: Proposed
+Status: Accepted for Phase 1A move ordering. Persisted codec compatibility remains provisional.
 
 ## Context
 

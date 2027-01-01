@@ -28,7 +28,7 @@ Forks or features can introduce different terms.
 
 ## Validation
 
-Audit exact artifacts, license metadata and required notices.
+Audit exact artifacts, license metadata and required notices. Phase 1A records the [MIT dependencies](../../THIRD_PARTY_NOTICES.md) and installs the independent GPL-3.0-or-later reference only for testing.
 
 ## Revisit when
 

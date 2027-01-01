@@ -4,7 +4,7 @@
 
 KnightfallDB is an experimental database and object storage project exploring whether arbitrary bytes can be stored as legal chess move sequences while retaining exact recovery, portability, and predictable resource use. The project combines established reversible encoding and database techniques with a proposed storage engine whose authoritative payloads can be decoded from chess moves.
 
-Phase 0 provides a Rust workspace, a development-status CLI, and draft engineering specifications. See [STATUS.md](STATUS.md) for verified results and [ROADMAP.md](ROADMAP.md) for release gates. Storage, SQL, authentication, encryption, and the dashboard are planned.
+Phase 1A provides a Rust workspace, a development-status CLI, and a deterministic standard-chess legal move adapter. See [STATUS.md](STATUS.md) for verified results and [ROADMAP.md](ROADMAP.md) for release gates. Storage, SQL, authentication, encryption, and the dashboard are planned.
 
 ```sh
 cargo run --locked -p knightfall-cli -- status
@@ -19,6 +19,7 @@ The proposed data plane separates a deterministic codec, a versioned binary form
 | [Product](docs/product/vision.md) | Use cases, boundaries, deployment, and studio requirements |
 | [Architecture](docs/architecture/system.md) | Components, streaming, persistence, and recovery |
 | [Chess codec](docs/specifications/chess-codec.md) | Canonical moves, rank mapping, and framing |
+| [Chess adapter](crates/knightfall-chess/README.md) | Canonical legal moves, perft, and independent move-set comparisons |
 | [Container](docs/specifications/container.md) | Wire format, manifest, and PGN exchange |
 | [Database contract](docs/specifications/database.md) | Catalog, rows, transactions, and analytical queries |
 | [REST API](docs/api/rest.md) | Proposed resources, schemas, and retries |

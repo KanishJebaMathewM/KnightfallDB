@@ -18,3 +18,4 @@ The following proposals require the listed validation before stability commitmen
 - [Persisted compatibility](0014-persisted-compatibility.md)
 - [Pure and hybrid storage](0015-pure-and-hybrid-storage.md)
 - [Dependency licensing](0016-dependency-licensing.md)
+- [Dead-position termination](0017-dead-position-termination.md)

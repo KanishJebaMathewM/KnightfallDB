@@ -5,7 +5,8 @@ Every phase depends on the previous phase unless stated otherwise. A phase is co
 | Phase | Deliverable | Acceptance gate and open risk |
 | --- | --- | --- |
 | 0 Foundation | Workspace, documentation, security design, CI, publication branch | Build/test and review the scaffold. Draft formats may still change. |
-| 1 Deterministic codec | Legal move adapter, canonical ranks, bounded game replay and chunk framing | Golden fixtures, property tests and adversarial rejections. Resolve or explicitly version dead-position behavior. Independent decoder validation plan. |
+| 1A Canonical legal moves | Standard position, normalized generation, validation and replay | Curated and differential move-set comparisons and perft. Candidate move fixtures. |
+| 1B Game policy and deterministic codec | Game history, automatic termination, bounded game replay, rank mapping and chunk framing | Select a dead-position profile, verify exact round trips and malformed inputs, and independently validate game boundaries before freezing the format. |
 | 2 Container and persistence | Portable archives, checksums, compression and encrypted profile work, redb, local object receipts | Recover byte-identical data after injected failures and restart. Run 10 MiB baseline; remaining risk is provider durability. |
 | 3 Streaming and parallelism | Bounded worker queues, resumable jobs, ordered decode, quotas and progress | Measure exact recovery and memory at 100 MiB and 1 GiB. Diagnose stalls, cancellation and output amplification. |
 | 4 Embedded database | Catalog, constraints, CRUD, indexes, schema migrations and record versions | Verify atomic constraints, conflict behavior, recovery and migration across schema versions. Limit supported SQL/data types. |

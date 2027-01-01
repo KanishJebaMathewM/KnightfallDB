@@ -20,3 +20,13 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo build --workspace --locked
+      - if: runner.os == 'Linux'
+        run: |
+          rustup toolchain install 1.85.0 --profile minimal
+          cargo +1.85.0 check --workspace --all-targets --locked
+      - if: runner.os == 'Linux'
+        run: |
+          python -m venv "$RUNNER_TEMP/knightfall-reference"
+          reference_python="$RUNNER_TEMP/knightfall-reference/bin/python"
+          "$reference_python" -m pip install --require-hashes -r crates/knightfall-chess/fixtures/reference-requirements.txt
+          KNIGHTFALL_TEST_PYTHON="$reference_python" cargo test -p knightfall-chess --locked python_chess_differential -- --ignored --nocapture
