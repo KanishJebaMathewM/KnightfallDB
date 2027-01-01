@@ -1,3 +1,14 @@
+# Phase 2B status
+
+Draft revision 2 adds optional bounded Zstandard compression and XChaCha20-Poly1305 encryption with a separately keyed manifest authenticator. Revision 1 remains available unchanged. New archive payloads continue to be represented entirely by legal chess moves. The CLI adds profile selection, keyed verification and extraction, and local key generation.
+
+- [Revision 2 wire and authentication contract](docs/specifications/container-v2.md)
+- [Implementation decision](docs/adr/0019-secure-archive-profiles.md)
+- [CLI usage](crates/knightfall-cli/README.md)
+- [Threat model and key handling](docs/security/threat-model.md)
+
+Hosted verification and measured benchmark results are recorded during review. Phase 2C remains gated on Phase 2B review and merge.
+
 # Phase 2A status
 
 The revision-1 `.kfdb` format crate is implemented in draft form. It provides a 40-byte header,

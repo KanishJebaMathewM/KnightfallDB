@@ -36,3 +36,22 @@ and extraction publishes only after all chunks decode successfully.
 
 The profile is uncompressed and unencrypted. BLAKE3 digests detect accidental damage but do not
 authenticate an archive changed by an attacker. See the [container specification](../../docs/specifications/container.md).
+
+## Compressed and encrypted archives
+
+```sh
+knightfall archive encode input.bin raw.kfdb
+knightfall archive encode input.bin compressed.kfdb --compression zstd --compression-level 3
+knightfall archive keygen archive.key
+knightfall archive encode input.bin encrypted.kfdb --encrypt --key-file archive.key
+knightfall archive encode input.bin combined.kfdb --compression auto --encrypt --key-file archive.key
+knightfall archive inspect combined.kfdb
+knightfall archive inspect combined.kfdb --key-file archive.key
+knightfall archive verify combined.kfdb --key-file archive.key
+knightfall archive decode combined.kfdb recovered.bin --key-file archive.key
+cmp input.bin recovered.bin
+```
+
+Unmodified raw encode still writes revision 1. New profiles write [revision 2](../../docs/specifications/container-v2.md). Inspection without a key reports structural metadata. Keyed inspection authenticates the manifest, and verify replays and checks every chunk. On PowerShell, compare file hashes with `Get-FileHash`.
+
+Generate keys inside a directory restricted to your local account. Back up key files securely and separately from archives. Losing the key prevents recovery. The key file is exactly 32 bytes and never belongs in Git or a command-line secret value. Unix temporary outputs are created with permission 0600. On Windows, the process inherits the directory ACL. Encrypted recovery publishes to a new path only after complete verification. Filesystems must support local hard-link publication. Use smaller target chunks if compression or a tag would exceed the 1 MiB transformed limit.

@@ -1,2 +1,6 @@
 blake3==1.0.8
 chess==1.11.2
+PyNaCl==1.6.2
+zstandard==0.25.0
+cffi==2.1.1
+pycparser==3.13

@@ -43,3 +43,5 @@ The [Phase 1E Linux campaign](https://github.com/KanishJebaMathewM/KnightfallDB/
 | mutation | 10,824 | 9 | 649 | 390 |
 
 These are on-disk corpus counts, including retained seeds. RSS includes libFuzzer, sanitizer overhead and corpus memory. Coverage and counts can differ across campaigns. Longer coverage-guided runs and additional workload-scale tests remain useful before stabilizing the archive.
+
+The Phase 2 archive targets add `archive_header` for revision 1 and revision 2 structure and authorized replay, and `archive_transform` for bounded Zstandard streams assembled into valid outer frames. They share the Linux AddressSanitizer workflow and preserve the existing codec targets.

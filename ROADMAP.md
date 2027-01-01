@@ -10,7 +10,9 @@ Every phase depends on the previous phase unless stated otherwise. A phase is co
 | 1C Deterministic in-memory codec | Bounded byte-to-rank mapping and canonical replay | Verify byte-exact round trips, reset and padding semantics, malformed chunks, and independent decoding. |
 | 1D Binary game framing | Canonical serialization, bounded parser, and portable file demonstration | Start after Phase 1C review and merge. Verify independent frame equality, malformed frames, and storage amplification. |
 | 1E Codec verification | Fuzzing, compatibility review and performance characterization | Validate the framed codec and assess readiness for the archive container. |
-| 2 Container and persistence | Portable archives, checksums, compression and encrypted profile work, redb, local object receipts | Recover byte-identical data after injected failures and restart. Run 10 MiB baseline; remaining risk is provider durability. |
+| 2A Portable archives | Bounded revision-1 .kfdb encode, inspect and recovery | Preserve Phase 1 bytes and independently verify revision-1 archives. |
+| 2B Secure archive profiles | Draft revision 2 with Zstandard and authenticated encryption | Verify both revisions across implementations, test resource limits and authentication, and measure profile costs. |
+| 2C Durable local storage | Immutable files, object receipts and redb transactional catalog | Verify crash recovery, publication ordering and byte-identical restore. |
 | 3 Streaming and parallelism | Bounded worker queues, resumable jobs, ordered decode, quotas and progress | Measure exact recovery and memory at 100 MiB and 1 GiB. Diagnose stalls, cancellation and output amplification. |
 | 4 Embedded database | Catalog, constraints, CRUD, indexes, schema migrations and record versions | Verify atomic constraints, conflict behavior, recovery and migration across schema versions. Limit supported SQL/data types. |
 | 5 Query engine | DataFusion/Arrow provider, bounded read-only SELECT, filters, projections, aggregates and joins | Differential reference tests, snapshot consistency, cancellation, and resource/admission tests. Pushdown correctness gates optimization. |

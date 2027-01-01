@@ -99,6 +99,8 @@ def recover_frame(frame, payload_len):
             output.append(bits[:actual])
             remaining -= actual
             game.push(move)
+        if remaining and history_index + 1 < len(games) and not game.done(game.choices()):
+            raise ValueError("unexpected game reset")
     if remaining:
         raise ValueError("truncated payload")
     bits = "".join(output)
