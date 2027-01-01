@@ -7,3 +7,5 @@
 *.pgn
 !/tests/fixtures/**/*.kfdb
 !/tests/fixtures/**/*.pgn
+
+__pycache__/

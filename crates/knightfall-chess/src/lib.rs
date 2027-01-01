@@ -7,6 +7,12 @@ use std::{error::Error, fmt};
 
 use cozy_chess::{Board, Move, Piece, Square};
 
+mod game;
+
+pub use game::{
+    Game, GameError, GameOutcome, MAX_GAME_PLIES, PositionIdentity, TerminationProfile,
+};
+
 /// Numeric promotion codes used in canonical move ordering.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 #[repr(u8)]
