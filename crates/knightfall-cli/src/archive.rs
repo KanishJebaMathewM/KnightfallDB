@@ -167,6 +167,17 @@ fn inspect(path: &Path, flags: &[&OsStr], verify: bool) -> Result {
                 info.archive_len,
                 info.header.chunk_count,
             );
+            let encoded_bytes: u64 = info
+                .entries
+                .iter()
+                .map(|entry| u64::from(entry.encoded_len))
+                .sum();
+            println!("Target chunk size: {}", info.header.target_chunk_len);
+            println!("Encoded block size: {encoded_bytes}");
+            println!(
+                "Archive overhead: {}",
+                info.archive_len.saturating_sub(info.header.payload_len)
+            );
             println!("Integrity verification status: not verified by structural inspection");
             println!(
                 "Compression: off\nEncryption: off\nAuthentication: not applicable\nFull recovery: not verified"
