@@ -1,5 +1,10 @@
 [workspace]
-members = ["crates/knightfall-core", "crates/knightfall-cli", "crates/knightfall-chess"]
+members = [
+    "crates/knightfall-core",
+    "crates/knightfall-cli",
+    "crates/knightfall-chess",
+    "crates/knightfall-codec",
+]
 resolver = "3"
 
 [workspace.package]

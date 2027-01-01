@@ -12,7 +12,7 @@ cargo run --locked -p knightfall-cli -- status
 
 ## Layout and proposed dependencies
 
-The live Cargo workspace contains only the chess adapter, core metadata crate, and status CLI. The [repository map](../architecture/repository-map.md) defines planned responsibilities and dependencies. Documentation-only component directories have no Cargo manifests. Add a workspace member when it has executable behavior and an implemented boundary reviewed against the architecture.
+The live Cargo workspace contains the chess adapter, in-memory codec, core metadata crate, and status CLI. The [repository map](../architecture/repository-map.md) defines planned responsibilities and dependencies. Documentation-only component directories have no Cargo manifests. Add a workspace member when it has executable behavior and an implemented boundary reviewed against the architecture.
 
 On Windows without the MSVC linker, install the GNU fallback and select it explicitly. Use the same prefix for build, test, and independent verification commands.
 

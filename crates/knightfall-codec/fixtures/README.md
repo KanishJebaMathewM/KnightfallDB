@@ -1,0 +1,14 @@
+# Draft Phase 1C fixtures
+
+[draft-codec-v1.txt](draft-codec-v1.txt) contains six independently generated candidates: empty, zero and maximum single bytes, `Hello KnightfallDB!`, arbitrary binary with partial-rank padding, and repetitive data that produces multiple games and forced moves. Each record has payload hex, ID, revision, profile, actual bits, padding bits, forced plies, recovered hex and canonical coordinate moves. Slashes delimit games. Rust tests compare every move sequence and decode the reference sequences.
+
+[reference_codec.py](reference_codec.py) uses pinned python-chess 1.11.2. Its seeded corpus uses `random.Random(0x4B463143)`, every single-byte value, all byte values in one chunk, UTF-8, repetitive bytes, a zlib stream, one 1 KiB draw and 64 draws of 2 through 65 bytes. The differential test decodes Python-generated games with Rust, compares Rust's generated games with Python's, and sends Rust's actual move sequences to Python for a second independent decode. Both implementations check usable ranks, exact recovery, game resets and zero padding. The candidate format is a development fixture, with a compatibility decision deferred until Phase 1E.
+
+```sh
+python -m pip install --require-hashes -r crates/knightfall-chess/fixtures/reference-requirements.txt
+python crates/knightfall-codec/fixtures/reference_codec.py golden
+cargo test -p knightfall-codec --locked
+cargo test -p knightfall-codec --locked python_chess_codec_differential -- --ignored --nocapture
+```
+
+Set `KNIGHTFALL_TEST_PYTHON` to the virtual environment's executable if it differs from `python`. See the [lifecycle policy](../../../docs/specifications/game-lifecycle.md) for departures from strict FIDE adjudication, including bounded games, limited proven deadness and the absence of optional draw claims.

@@ -64,7 +64,7 @@ flowchart TD
 
 | Component | Phase | Responsibility |
 | --- | --- | --- |
-| [`crates/knightfall-codec`](../../crates/knightfall-codec/README.md) | 1C | Owns deterministic byte-to-move rank mapping, framed game replay and codec version dispatch. |
+| [`crates/knightfall-codec`](../../crates/knightfall-codec/README.md) | 1C and 1D | Implements deterministic byte-to-move rank mapping, bounded in-memory replay and draft identity validation. Phase 1D will add binary framing. |
 | [`crates/knightfall-format`](../../crates/knightfall-format/README.md) | 2 | Owns the .kfdb container, manifest and bounded reader and writer. |
 | [`crates/knightfall-format/compression`](../../crates/knightfall-format/compression/README.md) | 2 | Applies a profile-defined compression transform before encryption and chess encoding. |
 | [`crates/knightfall-format/crypto`](../../crates/knightfall-format/crypto/README.md) | 2 | Applies authenticated encryption for archive profiles that require it. |
