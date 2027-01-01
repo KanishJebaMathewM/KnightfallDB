@@ -12,7 +12,14 @@ cargo run --locked -p knightfall-cli -- status
 
 ## Layout and proposed dependencies
 
-The live workspace contains three members under `crates/`. Add other crates only when they contain useful behavior or boundaries. Target crates are core, codec, chess, format, storage, catalog, db, query, object, jobs, security, api, cli, wasm and server, each using the `knightfall-` prefix. Studio will live under `apps/studio`, SDKs under `sdk/typescript` and `sdk/python`, and future fixtures and harnesses under `tests/`, `benchmarks/`, and `fuzz/`. Reserve deployment, scripts and examples directories until artifacts exist.
+The live Cargo workspace contains only the chess adapter, core metadata crate, and status CLI. The [repository map](../architecture/repository-map.md) defines planned responsibilities and dependencies. Documentation-only component directories have no Cargo manifests. Add a workspace member when it has executable behavior and an implemented boundary reviewed against the architecture.
+
+On Windows without the MSVC linker, install the GNU fallback and select it explicitly. Use the same prefix for build, test, and independent verification commands.
+
+```powershell
+rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --component rustfmt --component clippy
+cargo +stable-x86_64-pc-windows-gnu test --workspace --locked
+```
 
 | Layer | Proposed stack and adoption checks |
 | --- | --- |

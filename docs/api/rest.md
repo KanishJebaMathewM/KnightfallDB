@@ -23,7 +23,7 @@ For create, completion, restore and export accept `Idempotency-Key`, scope it to
 
 Add compatible fields within v1, with unknown response fields tolerated. Unknown write fields and unsupported capabilities fail validation. Breaking HTTP changes require a new major prefix and a published migration window. SDK releases follow their own semver, with explicit supported API versions. OpenAPI and compatibility tests precede shipping.
 
-Illustrative contract examples. The service and SDKs do not exist in Phase 0.
+These examples illustrate planned interfaces. The service and SDKs are unpublished.
 
 ```http
 GET /v1/projects/example/tables HTTP/1.1

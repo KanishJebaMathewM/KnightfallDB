@@ -9,3 +9,4 @@
 !/tests/fixtures/**/*.pgn
 
 __pycache__/
+.venv/

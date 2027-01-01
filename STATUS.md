@@ -12,6 +12,10 @@ The Phase 1B python-chess 1.11.2 harness compares identity fields, legal en pass
 
 The runtime dependencies remain cozy-chess 0.3.4 and cozy-chess-types 0.2.2 under MIT. The CLI and core crate do not link them. See the [third-party notices](THIRD_PARTY_NOTICES.md).
 
+## Repository documentation update
+
+The repository map records 58 planned component directories and their boundaries. Cargo still builds exactly three workspace members, with the same dependencies and Phase 1A and 1B source and tests. On Windows GNU, formatting, Clippy, the locked build, 22 default tests, both independent reference suites, and the Rust 1.85 all-targets check passed. The documentation review checked 271 local links and parsed three Mermaid diagrams. Local MSVC still requires an installed C++ linker.
+
 ## Phase 1C handoff
 
 Validate canonical rank mapping against the lifecycle, then build bounded chunk framing and independent decode fixtures for resets, padding, malformed inputs and payload exhaustion. Keep the profile identifier and 256-ply limit explicit in compatibility proposals. Strict FIDE adjudication and PGN interoperability remain open. Binary encoding, game-history framing, archives, persistence, SQL, API, authentication, encryption and Studio remain planned.
