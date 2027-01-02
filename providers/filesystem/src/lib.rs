@@ -326,7 +326,7 @@ fn absolute(path: &Path) -> Result<PathBuf> {
     }
     let path = std::path::absolute(path)?;
     #[cfg(windows)]
-    if !matches!(path.components().next(), Some(Component::Prefix(prefix)) if matches!(prefix.kind(), std::path::Prefix::Disk(_)))
+    if !matches!(path.components().next(), Some(Component::Prefix(prefix)) if matches!(prefix.kind(), std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)))
     {
         return Err(Error::UnsafePath);
     }

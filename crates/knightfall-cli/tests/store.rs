@@ -132,9 +132,8 @@ fn fresh_processes_recover_and_keep_outputs_on_conflict() {
         .success()
     );
 
-    let lock_parent = if cfg!(windows) { temp.path() } else { dir };
     let lock = Filesystem::open(
-        &lock_parent.join("data"),
+        &dir.join("data"),
         Durability::ProcessCrash,
         Limits::default(),
     )
