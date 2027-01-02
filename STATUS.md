@@ -4,7 +4,7 @@ The local storage draft persists immutable chess frames through the filesystem p
 
 - [Storage schema, receipts and durability](docs/specifications/storage.md)
 - [CLI local storage workflow](crates/knightfall-cli/README.md#local-transactional-storage)
-- [Acceptance and benchmark harnesses](benchmarks/storage/README.md)
+- [Measured Windows acceptance and storage benchmarks](benchmarks/storage/phase-2c.md)
 
 Phase 2B entered main through PR #8. Its hosted jobs passed on Linux, macOS and Windows. The current main baseline passed the existing Windows GNU tests, while warning-denied Clippy failed after the RustCrypto dependency update. The storage branch restores the Phase 2B cipher dependency and preserves both archive wire revisions. RustSec flagged the ctutils version picked by Rust 1.85 for the newer cipher dependency. The first fixed ctutils release requires Rust 1.87. [RustSec advisory](https://rustsec.org/advisories/RUSTSEC-2026-0385.html) [Phase 2B workspace](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53177534912) | [Main baseline CI](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53269539109)
 
