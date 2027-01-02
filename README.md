@@ -4,7 +4,7 @@
 
 KnightfallDB explores whether files and database records can be stored as sequences of legal chess moves and recovered byte for byte. At each board position, a fixed ordering gives every legal move a number. Choosing a move can represent bits. Replaying the same moves in the same order lets a decoder recover those choices. The project pairs this representation with a planned database and object store so applications can work with rows, files, and versions through familiar interfaces.
 
-**Current state** — The Rust chess adapter, bounded game lifecycle, and binary-to-chess codec are implemented. The CLI can save and recover bounded draft game blocks and revision-1 and revision-2 `.kfdb` archives. The archive storage engine is in draft; database API, object storage, and Studio remain planned. [Verified status](STATUS.md)
+**Current state** — The Rust chess adapter, bounded game lifecycle, and binary-to-chess codec are implemented. The CLI can save and recover bounded draft game blocks and revision-1 and revision-2 `.kfdb` archives. The draft local storage engine publishes immutable frames and resource history through redb. The database API, network object storage and Studio remain planned. [Verified status](STATUS.md)
 
 ## How it works
 
@@ -81,7 +81,7 @@ flowchart TB
 | --- | --- |
 | Rust | **Integrated.** A portable systems language with ownership and checked types for bounded replay and future parsers. |
 | cozy-chess | **Integrated.** Supplies legal move generation behind KnightfallDB's canonical standard-chess interface. |
-| redb | **Proposed.** Provides embedded transactions for the catalog and small encoded records. |
+| redb | **Integrated.** Provides embedded transactions and snapshots for the local metadata catalog. |
 | Apache DataFusion and Apache Arrow | **Proposed.** DataFusion supplies SQL planning and execution. Arrow carries columnar batches from authorized snapshots. |
 | Rayon and Tokio | **Proposed.** Rayon runs CPU-bound chunk work. Tokio handles request and stream orchestration. |
 | Axum and OpenAPI | **Proposed.** Axum supplies the Rust HTTP boundary. OpenAPI makes the versioned contract reviewable and testable across SDKs. |
@@ -146,7 +146,7 @@ cargo test --workspace --locked python_chess -- --ignored --nocapture
 
 ## Roadmap and repository structure
 
-**Phase 1E** hardens the draft codec with seeded properties, independent frame verification, and bounded fuzzing. The codec retains the same game-frame bytes. **Phase 2A** implements the revision-1 `.kfdb` archive, structural inspection, semantic verification, chunk range recovery, and safe no-clobber publication. Compression and authenticated encryption remain later work. [Codec compatibility](docs/adr/0018-codec-compatibility-readiness.md) · [Fuzzing](fuzz/README.md) · [Full roadmap](ROADMAP.md)
+**Phase 1E** hardens the draft codec with seeded properties, independent frame verification, and bounded fuzzing. The codec retains the same game-frame bytes. **Phase 2A** implements the revision-1 `.kfdb` archive, structural inspection, semantic verification, chunk range recovery, and safe no-clobber publication. **Phase 2B** added optional compression and authenticated encryption. **Phase 2C** adds local filesystem persistence and a transactional catalog. [Codec compatibility](docs/adr/0018-codec-compatibility-readiness.md) · [Fuzzing](fuzz/README.md) · [Full roadmap](ROADMAP.md)
 
 ```text
 crates/      Rust workspace and planned engine boundaries
@@ -164,7 +164,7 @@ scripts/    Contributor automation plans
 assets/     Asset and branding guidance
 ```
 
-The workspace builds `knightfall-core`, `knightfall-chess`, `knightfall-codec`, `knightfall-format`, and `knightfall-cli`. [Complete component inventory](docs/architecture/repository-map.md)
+The workspace builds `knightfall-core`, `knightfall-chess`, `knightfall-codec`, `knightfall-format`, `knightfall-storage`, `knightfall-filesystem`, `knightfall-catalog`, and `knightfall-cli`. [Complete component inventory](docs/architecture/repository-map.md)
 
 ## Contributing
 
@@ -179,3 +179,14 @@ Licensed under **AGPL-3.0-only**. [License](LICENSE) · [Third-party notices](TH
 ## Secure archive profiles
 
 The CLI supports compressed and authenticated encrypted draft revision-2 archives alongside revision 1. Keyed recovery authenticates the manifest and each chunk before releasing plaintext, and decompression uses bounded output. The supplied key is separate from the archive. [CLI commands](crates/knightfall-cli/README.md) ? [Format](docs/specifications/container-v2.md) ? [Security model](docs/security/threat-model.md)
+
+## Store versioned resources locally
+
+```sh
+knightfall store init ./data
+knightfall store put ./data documents/example input.bin
+knightfall store verify ./data documents/example
+knightfall store get ./data documents/example recovered.bin
+```
+
+The storage catalog supports expected-head updates, idempotent retry, historical reads and portable export. [CLI reference](crates/knightfall-cli/README.md) | [Storage guarantees](docs/specifications/storage.md)

@@ -1,11 +1,3 @@
-# Payload storage
+# Immutable storage contract
 
-**Status** — Planned · Phase 2
-
-Defines durable immutable chunk operations and provider capability requirements. Catalog publication consumes receipts only after durable writes.
-
-- **Planned dependencies** — Provider implementations through a narrow contract and versioned format types at the integration boundary.
-- **Interface** — Stage, verify, read and reclaim immutable chunks using opaque handles and receipts.
-- **Verification** — Inject short writes, missing objects and crashes around durable publication.
-
-[Design reference](../../docs/architecture/system.md#external-chunk-commit-and-recovery) · [Related contract](../../docs/adr/0007-metadata-and-payload.md)
+`knightfall-storage` defines opaque IDs, provider capabilities, staged and published states, typed storage failures, candidate enumeration, and verified object/range reads. `publish_verified` seals a receipt after the chosen provider publishes and verifies its object. The contract exposes identifiers instead of physical paths. Provider adapters are trusted to honor their advertised synchronization level. [Filesystem implementation](../../providers/filesystem/README.md)

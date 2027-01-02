@@ -21,7 +21,7 @@ pub use transforms::ArchiveKey;
 use transforms::{Keys, TAG_LEN, compress, decompress, random};
 
 const REVISION: u16 = 2;
-const HEADER: usize = 72;
+pub(super) const HEADER: usize = 72;
 const ENTRY: usize = 72;
 const FOOTER: usize = 56;
 const MIN_SAVING: usize = 16;
@@ -449,6 +449,20 @@ impl<R: Read + Seek> ProfileReader<R> {
         })
     }
 
+    pub(super) fn frames(&self) -> Result<Vec<super::parts::Frame>> {
+        self.manifest
+            .chunks_exact(ENTRY)
+            .map(|bytes| {
+                let entry = Chunk::parse(bytes)?;
+                Ok(super::parts::Frame {
+                    offset: entry.frame_offset,
+                    length: entry.frame,
+                    digest: Some(entry.digest),
+                })
+            })
+            .collect()
+    }
+
     pub fn metadata(&self) -> ProfileMetadata {
         self.metadata
     }
@@ -525,7 +539,7 @@ impl<R: Read + Seek> ProfileReader<R> {
         self.copy_to(&mut std::io::sink())
     }
 
-    fn copy_to(&mut self, output: &mut impl Write) -> Result<VerificationReport> {
+    pub(super) fn copy_to(&mut self, output: &mut impl Write) -> Result<VerificationReport> {
         self.require_authorization()?;
         for ordinal in 0..self.metadata.chunk_count {
             let chunk = Zeroizing::new(self.decode_chunk(ordinal)?);
@@ -539,10 +553,20 @@ impl<R: Read + Seek> ProfileReader<R> {
     }
 }
 
-fn publish<T>(destination: &Path, operation: impl FnOnce(&mut File) -> Result<T>) -> Result<T> {
+pub(super) fn publish<T>(
+    destination: &Path,
+    operation: impl FnOnce(&mut File) -> Result<T>,
+) -> Result<T> {
+    publish_output(destination, operation)
+}
+
+pub(super) fn publish_output<T, E: From<ArchiveError>>(
+    destination: &Path,
+    operation: impl FnOnce(&mut File) -> std::result::Result<T, E>,
+) -> std::result::Result<T, E> {
     let destination = absolute_path(destination)?;
     if destination.exists() {
-        return Err(failure(Kind::ExistingOutput, "output exists"));
+        return Err(failure(Kind::ExistingOutput, "output exists").into());
     }
     let (temp, mut file) = create_temp(&destination)?;
     let result = operation(&mut file).and_then(|value| {
@@ -560,7 +584,8 @@ fn publish<T>(destination: &Path, operation: impl FnOnce(&mut File) -> Result<T>
                 return Err(failure(
                     Kind::TemporaryFileCleanup,
                     "failed to remove private temporary file",
-                ));
+                )
+                .into());
             }
             Err(error)
         }
@@ -576,22 +601,26 @@ pub fn encode_file(
 ) -> Result<VerificationReport> {
     let mut source = File::open(input).map_err(io_error)?;
     let payload = source.metadata().map_err(io_error)?.len();
+    publish(output, |file| {
+        encode_to(&mut source, file, payload, options, key, limits)
+    })
+}
+
+/// Write a revision-2 archive sequentially into a new caller-owned stream.
+pub fn encode_to(
+    source: &mut impl Read,
+    output: &mut impl Write,
+    payload: u64,
+    options: ProfileOptions,
+    key: Option<&ArchiveKey>,
+    limits: &ProfileLimits,
+) -> Result<VerificationReport> {
     let keys = key.map(Keys::new);
     let mut id = [0; 16];
     if keys.is_some() {
         random(&mut id)?;
     }
-    publish(output, |file| {
-        write_profile(
-            &mut source,
-            file,
-            payload,
-            options,
-            keys.as_ref(),
-            id,
-            limits,
-        )
-    })
+    write_profile(source, output, payload, options, keys.as_ref(), id, limits)
 }
 
 pub fn decode_file(
@@ -606,8 +635,8 @@ pub fn decode_file(
 }
 
 fn write_profile(
-    source: &mut File,
-    output: &mut File,
+    source: &mut impl Read,
+    output: &mut impl Write,
     payload: u64,
     options: ProfileOptions,
     keys: Option<&Keys>,

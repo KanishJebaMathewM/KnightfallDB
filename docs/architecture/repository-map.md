@@ -1,6 +1,6 @@
 # Repository and component map
 
-[Roadmap](../../ROADMAP.md) defines phase gates. The directories in this inventory reserve responsibility and document test expectations. Cargo registers only the three implemented crates. TypeScript and Python package metadata and deployment recipes will accompany functional components when their phases begin.
+[Roadmap](../../ROADMAP.md) defines phase gates. The directories in this inventory reserve responsibility and document test expectations. The workspace includes the local storage contract, filesystem provider and transactional catalog. TypeScript and Python package metadata and deployment recipes will accompany functional components when their phases begin.
 
 ## Implemented workspace
 
@@ -10,6 +10,9 @@
 | [`crates/knightfall-chess`](../../crates/knightfall-chess/README.md) | Canonical move ordering, legal replay, and bounded game termination | cozy-chess and its locked type crate |
 | [`crates/knightfall-codec`](../../crates/knightfall-codec/README.md) | Deterministic framing and bounded chess replay | knightfall-chess |
 | [`crates/knightfall-format`](../../crates/knightfall-format/README.md) | `.kfdb` header, manifest, footer, verification and safe file publication | knightfall-codec, BLAKE3 |
+| [`crates/knightfall-storage`](../../crates/knightfall-storage/README.md) | Opaque IDs, storage capabilities and verified receipts | getrandom |
+| [`providers/filesystem`](../../providers/filesystem/README.md) | Local staging, immutable files and root locking | knightfall-storage, BLAKE3, fs4, tempfile |
+| [`crates/knightfall-catalog`](../../crates/knightfall-catalog/README.md) | Transactional publication, idempotency and read snapshots | knightfall-storage, knightfall-format, redb, BLAKE3 |
 | [`crates/knightfall-cli`](../../crates/knightfall-cli/src/main.rs) | Status, version, block commands and `.kfdb` archive commands | knightfall-core, knightfall-codec, knightfall-format |
 
 ## Dependency direction

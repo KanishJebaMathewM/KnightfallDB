@@ -6,7 +6,7 @@ use knightfall_format::{
     verify_file,
 };
 
-fn limits() -> ProfileLimits {
+pub(crate) fn limits() -> ProfileLimits {
     ProfileLimits {
         archive: ArchiveLimits {
             max_payload_bytes: 256 * 1024 * 1024,
@@ -60,7 +60,9 @@ fn require_unkeyed(key: Option<&ArchiveKey>) -> Result {
     Ok(())
 }
 
-fn read_key(flags: &[&OsStr]) -> std::result::Result<Option<ArchiveKey>, Box<dyn Error>> {
+pub(crate) fn read_key(
+    flags: &[&OsStr],
+) -> std::result::Result<Option<ArchiveKey>, Box<dyn Error>> {
     match flags {
         [] => Ok(None),
         [flag, path] if *flag == "--key-file" => Ok(Some(ArchiveKey::read_file(Path::new(path))?)),
@@ -68,7 +70,9 @@ fn read_key(flags: &[&OsStr]) -> std::result::Result<Option<ArchiveKey>, Box<dyn
     }
 }
 
-fn encode(input: &Path, output: &Path, mut flags: &[&OsStr]) -> Result {
+pub(crate) fn encode_settings(
+    mut flags: &[&OsStr],
+) -> std::result::Result<(ProfileOptions, Option<ArchiveKey>), Box<dyn Error>> {
     let mut chunk_size = None;
     let mut compression = None;
     let mut level = None;
@@ -122,22 +126,21 @@ fn encode(input: &Path, output: &Path, mut flags: &[&OsStr]) -> Result {
             );
         }
     };
+    let key = key_path.map(ArchiveKey::read_file).transpose()?;
+    let options = ProfileOptions {
+        chunk_size: chunk_size.unwrap_or(DEFAULT_CHUNK_LEN),
+        compression: settings,
+    };
+    Ok((options, key))
+}
+
+fn encode(input: &Path, output: &Path, flags: &[&OsStr]) -> Result {
+    let (options, key) = encode_settings(flags)?;
     let limits = limits();
-    let chunk_size = chunk_size.unwrap_or(DEFAULT_CHUNK_LEN);
-    let report = if !encrypt && settings == Compression::Off {
-        encode_file(input, output, chunk_size, &limits.archive)?
+    let report = if key.is_none() && options.compression == Compression::Off {
+        encode_file(input, output, options.chunk_size, &limits.archive)?
     } else {
-        let key = key_path.map(ArchiveKey::read_file).transpose()?;
-        profile::encode_file(
-            input,
-            output,
-            ProfileOptions {
-                chunk_size,
-                compression: settings,
-            },
-            key.as_ref(),
-            &limits,
-        )?
+        profile::encode_file(input, output, options, key.as_ref(), &limits)?
     };
     println!(
         "Encoded {} payload bytes into {} archive bytes with {} chunks.",

@@ -45,3 +45,15 @@ for label, _, frame in rows(archive_fixtures / "golden-archives.txt"):
     save("archive_header", label, bytes.fromhex(frame))
 save("archive_transform", "truncated-zstd", bytes.fromhex("020328b52ffd"))
 save("archive_transform", "invalid-level", bytes.fromhex("01ff28b52ffd00"))
+
+# Preserve exact headers and manifest/footer bytes from the independent archives.
+archive_fixtures = root.parent / "crates" / "knightfall-format" / "fixtures"
+for index, row in enumerate(rows(archive_fixtures / "golden-archives.txt")):
+    for field in row:
+        if not field.startswith("4b4644420d0a1a0a"):
+            continue
+        archive = bytes.fromhex(field)
+        revision = int.from_bytes(archive[8:10], "little")
+        offset = int.from_bytes(archive[-48:-40], "little")
+        header = 40 if revision == 1 else 72
+        save("detached_manifest", f"archive-{index}", bytes([revision - 1]) + archive[:header] + archive[offset:])

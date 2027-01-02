@@ -18,6 +18,15 @@ const WINDOW_LOG: u32 = 20;
 pub struct ArchiveKey(Zeroizing<[u8; 32]>);
 
 impl ArchiveKey {
+    /// Initialize a domain-separated fingerprint for a scoped storage request.
+    pub fn request_hasher(&self) -> blake3::Hasher {
+        let key = Zeroizing::new(blake3::derive_key(
+            "KnightfallDB local publication intent v1",
+            &*self.0,
+        ));
+        blake3::Hasher::new_keyed(&key)
+    }
+
     pub fn from_bytes(bytes: [u8; 32]) -> Self {
         Self(Zeroizing::new(bytes))
     }

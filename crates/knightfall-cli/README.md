@@ -55,3 +55,22 @@ cmp input.bin recovered.bin
 Unmodified raw encode still writes revision 1. New profiles write [revision 2](../../docs/specifications/container-v2.md). Inspection without a key reports structural metadata. Keyed inspection authenticates the manifest, and verify replays and checks every chunk. On PowerShell, compare file hashes with `Get-FileHash`.
 
 Generate keys inside a directory restricted to your local account. Back up key files securely and separately from archives. Losing the key prevents recovery. The key file is exactly 32 bytes and never belongs in Git or a command-line secret value. Unix temporary outputs are created with permission 0600. On Windows, the process inherits the directory ACL. Encrypted recovery publishes to a new path only after complete verification. Filesystems must support local hard-link publication. Use smaller target chunks if compression or a tag would exceed the 1 MiB transformed limit.
+
+## Local transactional storage
+
+```sh
+knightfall store init ./data
+knightfall archive keygen team.key
+knightfall store put ./data docs/report input.bin --compression zstd --encrypt --key-file team.key --idempotency 11111111111111111111111111111111
+knightfall store put ./data docs/report revision.bin --expected 1
+knightfall store list ./data
+knightfall store versions ./data docs/report
+knightfall store inspect ./data docs/report --version 1
+knightfall store verify ./data docs/report --version 1 --key-file team.key
+knightfall store get ./data docs/report recovered.bin --version 1 --key-file team.key
+knightfall store export ./data docs/report portable.kfdb --version 1
+knightfall store operation ./data 11111111111111111111111111111111
+knightfall store reconcile ./data
+```
+
+`put` defaults to creating a resource with expected head zero. Use the same explicit 32-digit lowercase hexadecimal idempotency ID and original arguments to retry after interruption. Use `--expected N` to replace an existing head, and `--version N` to select history. A raw archive uses revision 1 by default. `--revision 2` also permits a raw draft revision-2 archive. Compression, encryption, and key handling follow the archive command. Extract and export to a fresh path outside the root. List commands accept bounded pagination with `--after` and `--limit`. `store cancel ROOT ID` invalidates a pending generation. Exit status 0 means success and a storage operation error exits with status 1. [Durability and data-root requirements](../../docs/specifications/storage.md)

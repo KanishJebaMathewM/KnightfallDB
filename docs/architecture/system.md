@@ -27,3 +27,7 @@ An upload session binds tenant, object, idempotency key, input offset and expect
 | Respond and reclaim | A crash after commit but before response is resolved by looking up the idempotency receipt. Reclamation marks live references from heads, retained versions, uploads and leases. Sweep only after grace period and a transactional reference recheck. |
 
 Pin versions before streaming and keep them reachable until release or a safely bounded lease expires. Stage expensive work outside the writer lock and recheck compare-and-set preconditions inside it. Reclamation must serialize decisions with publication through catalog state so an in-flight writer cannot publish a deletion candidate. Old snapshots and backups retain explicit pins. Compact catalog data during controlled maintenance with recovery verification. See [operations](../operations/self-hosting.md) for backup and deployment and [database semantics](../specifications/database.md) for isolation.
+
+## Implemented local engine
+
+Phase 2C applies the external chunk commit protocol in the local CLI. redb stores versioned metadata with ordered immutable references. Every version remains reachable under an explicit retention policy. The provider exposes the selected synchronization level, and the catalog requires it when opening the root. [Application schema and durability modes](../specifications/storage.md)

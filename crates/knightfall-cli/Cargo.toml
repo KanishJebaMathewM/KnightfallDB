@@ -16,5 +16,12 @@ knightfall-codec = { path = "../knightfall-codec" }
 knightfall-core = { path = "../knightfall-core" }
 knightfall-format = { path = "../knightfall-format" }
 
+knightfall-catalog = { path = "../knightfall-catalog" }
+knightfall-storage = { path = "../knightfall-storage" }
+knightfall-filesystem = { path = "../../providers/filesystem" }
+
+[dev-dependencies]
+tempfile = "=3.20.0"
+
 [lints]
 workspace = true

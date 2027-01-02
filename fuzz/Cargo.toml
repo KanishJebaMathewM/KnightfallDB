@@ -89,3 +89,10 @@ path = "fuzz_targets/archive_transform.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "detached_manifest"
+path = "fuzz_targets/detached_manifest.rs"
+test = false
+doc = false
+bench = false
