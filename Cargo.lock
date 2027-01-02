@@ -297,7 +297,7 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "chacha20poly1305",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "knightfall-codec",
  "zeroize",
  "zstd",
@@ -307,7 +307,7 @@ dependencies = [
 name = "knightfall-storage"
 version = "0.0.0"
 dependencies = [
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
 ]
 
 [[package]]
