@@ -31,7 +31,7 @@ jobs:
             exit 2
           fi
           export CARGO_NET_OFFLINE=true
-          for target in payload frame word boundary replay context limits mutation archive_header archive_transform; do
+          for target in payload frame word boundary replay context limits mutation archive_header archive_transform detached_manifest; do
             echo "::group::$target"
             echo "Seed files: $(find "fuzz/corpus/$target" -type f | wc -l)"
             cargo +nightly fuzz run "$target" -- -seed=1262891333 -max_len=1024 -timeout=4 -rss_limit_mb=2048 -max_total_time="$FUZZ_SECONDS" -print_final_stats=1

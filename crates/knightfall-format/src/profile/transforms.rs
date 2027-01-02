@@ -4,7 +4,7 @@ use std::{
     path::Path,
 };
 
-use chacha20poly1305::{KeyInit, Tag, XChaCha20Poly1305, XNonce, aead::AeadInPlace};
+use chacha20poly1305::{KeyInit, Tag, XChaCha20Poly1305, XNonce, aead::AeadInOut};
 use zeroize::Zeroizing;
 use zstd::zstd_safe::CParameter;
 
@@ -18,6 +18,15 @@ const WINDOW_LOG: u32 = 20;
 pub struct ArchiveKey(Zeroizing<[u8; 32]>);
 
 impl ArchiveKey {
+    /// Initialize a domain-separated fingerprint for a scoped storage request.
+    pub fn request_hasher(&self) -> blake3::Hasher {
+        let key = Zeroizing::new(blake3::derive_key(
+            "KnightfallDB local publication intent v1",
+            &*self.0,
+        ));
+        blake3::Hasher::new_keyed(&key)
+    }
+
     pub fn from_bytes(bytes: [u8; 32]) -> Self {
         Self(Zeroizing::new(bytes))
     }
@@ -83,7 +92,7 @@ impl Keys {
             .map_err(|_| failure(Kind::AllocationFailed, "chunk tag"))?;
         let tag = self
             .cipher
-            .encrypt_in_place_detached(XNonce::from_slice(nonce), aad, bytes)
+            .encrypt_inout_detached(&XNonce::from(*nonce), aad, bytes.as_mut_slice().into())
             .map_err(|_| failure(Kind::Authentication, "chunk encryption failed"))?;
         bytes.extend_from_slice(&tag);
         Ok(())
@@ -96,11 +105,14 @@ impl Keys {
             .ok_or_else(|| failure(Kind::Authentication, "missing chunk tag"))?;
         let (ciphertext, tag) = bytes.split_at_mut(split);
         self.cipher
-            .decrypt_in_place_detached(
-                XNonce::from_slice(nonce),
+            .decrypt_inout_detached(
+                &XNonce::from(*nonce),
                 aad,
-                ciphertext,
-                Tag::from_slice(tag),
+                ciphertext.into(),
+                &Tag::from(
+                    <[u8; TAG_LEN]>::try_from(&*tag)
+                        .map_err(|_| failure(Kind::Authentication, "invalid chunk tag length"))?,
+                ),
             )
             .map_err(|_| failure(Kind::Authentication, "chunk authentication failed"))?;
         bytes.truncate(split);
@@ -174,7 +186,7 @@ mod tests {
         let mut text = b"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.".to_vec();
         let cipher = XChaCha20Poly1305::new((&key).into());
         let tag = cipher
-            .encrypt_in_place_detached(XNonce::from_slice(&nonce), &aad, &mut text)
+            .encrypt_inout_detached(&XNonce::from(nonce), &aad, text.as_mut_slice().into())
             .unwrap();
         assert_eq!(
             text.iter()

@@ -1,3 +1,15 @@
+# Phase 2C status
+
+The local storage draft persists immutable chess frames through the filesystem provider and publishes their ordered references through redb 2.6.4. Current and historical snapshots recover through the existing revision-1 and revision-2 readers. The CLI adds compare-and-set puts, persistent idempotency, verification, no-clobber extraction, portable export, and observational reconciliation.
+
+- [Storage schema, receipts and durability](docs/specifications/storage.md)
+- [CLI local storage workflow](crates/knightfall-cli/README.md#local-transactional-storage)
+- [Acceptance and benchmark harnesses](benchmarks/storage/README.md)
+
+Phase 2B entered main through PR #8. Its hosted jobs passed on Linux, macOS and Windows. The current main baseline passed the existing Windows GNU tests, while warning-denied Clippy failed after the RustCrypto dependency update. The storage branch uses the supported in-place API and preserves the archive wire revisions. [Phase 2B workspace](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53177534912) | [Main baseline CI](https://github.com/KanishJebaMathewM/KnightfallDB/actions/runs/53269539109)
+
+Failure-injection tests exercise staging, partial writes, sync, immutable link, receipt checks, transactional metadata updates, commit and lost acknowledgement. The observed invariant is that a failure before commit leaves the previous head visible, while a failure after commit is resolved by idempotent retry. Concurrent tests cover expected-head conflicts, retained snapshots, independent resources, cancellation and competing generations. The filesystem receipt describes the selected synchronization level. Physical power-loss verification and safe reachability-based reclamation remain Phase 2D work after review and merge.
+
 # Phase 2B status
 
 Draft revision 2 adds optional bounded Zstandard compression and XChaCha20-Poly1305 encryption with a separately keyed manifest authenticator. Revision 1 remains available unchanged. New archive payloads continue to be represented entirely by legal chess moves. The CLI adds profile selection, keyed verification and extraction, and local key generation.

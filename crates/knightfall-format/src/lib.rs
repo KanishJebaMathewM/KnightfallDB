@@ -12,6 +12,7 @@ use knightfall_codec::{
     CODEC_ID, CODEC_REVISION, CodecContext, CodecLimits, decode_binary, encode_binary,
 };
 
+pub mod parts;
 pub mod profile;
 
 pub const CONTAINER_REVISION: u16 = 1;
@@ -698,7 +699,7 @@ fn absolute_path(path: &Path) -> Result<PathBuf, ArchiveError> {
     }
 }
 
-fn read_source_chunk(source: &mut File, expected_len: usize) -> Result<Vec<u8>, ArchiveError> {
+fn read_source_chunk(source: &mut impl Read, expected_len: usize) -> Result<Vec<u8>, ArchiveError> {
     let mut chunk = vec![0u8; expected_len];
     let mut filled = 0usize;
     while filled < expected_len {
@@ -722,13 +723,6 @@ pub fn encode_file(
     chunk_len: u32,
     limits: &ArchiveLimits,
 ) -> Result<VerificationReport, ArchiveError> {
-    validate_chunk_size(chunk_len)?;
-    if u64::from(chunk_len) > u64::from(limits.max_chunk_bytes) {
-        return Err(ArchiveError::new(
-            ArchiveErrorKind::UnsupportedChunkSize,
-            "target chunk exceeds configured operational limit",
-        ));
-    }
     if output.exists() {
         return Err(ArchiveError::new(
             ArchiveErrorKind::ExistingOutput,
@@ -746,6 +740,26 @@ pub fn encode_file(
 
     let mut source = File::open(input).map_err(io_error)?;
     let payload_len = source.metadata().map_err(io_error)?.len();
+    profile::publish(output, |target| {
+        encode_to(&mut source, target, payload_len, chunk_len, limits)
+    })
+}
+
+/// Write a revision-1 archive sequentially into a new caller-owned stream.
+pub fn encode_to(
+    source: &mut impl Read,
+    target: &mut impl Write,
+    payload_len: u64,
+    chunk_len: u32,
+    limits: &ArchiveLimits,
+) -> Result<VerificationReport, ArchiveError> {
+    validate_chunk_size(chunk_len)?;
+    if u64::from(chunk_len) > u64::from(limits.max_chunk_bytes) {
+        return Err(ArchiveError::new(
+            ArchiveErrorKind::UnsupportedChunkSize,
+            "target chunk exceeds configured operational limit",
+        ));
+    }
     if payload_len > limits.max_payload_bytes {
         return Err(ArchiveError::new(
             ArchiveErrorKind::FileTooLarge,
@@ -764,8 +778,28 @@ pub fn encode_file(
         ));
     }
     let chunk_count = chunk_count_u64 as u32;
+    let manifest_len = chunk_count_u64 * MANIFEST_ENTRY_LEN;
+    if manifest_len > limits.max_manifest_bytes {
+        return Err(ArchiveError::new(
+            ArchiveErrorKind::ManifestTooLarge,
+            "manifest exceeds resource limits",
+        ));
+    }
+    let overhead = manifest_len + FOOTER_LEN;
+    let check_size = |end: u64| {
+        if end
+            .checked_add(overhead)
+            .is_none_or(|size| size > limits.max_archive_bytes)
+        {
+            return Err(ArchiveError::new(
+                ArchiveErrorKind::FileTooLarge,
+                "archive exceeds resource limits",
+            ));
+        }
+        Ok(())
+    };
+    check_size(HEADER_LEN)?;
 
-    let (temp, mut temp_file) = create_temp(output)?;
     let header = ArchiveHeader {
         container_revision: CONTAINER_REVISION,
         codec_id: CODEC_ID,
@@ -775,9 +809,7 @@ pub fn encode_file(
         target_chunk_len: chunk_len,
         chunk_count,
     };
-    temp_file
-        .write_all(&write_header(&header))
-        .map_err(io_error)?;
+    target.write_all(&write_header(&header)).map_err(io_error)?;
 
     let mut entries = Vec::new();
     entries.try_reserve(chunk_count as usize).map_err(|_| {
@@ -794,7 +826,7 @@ pub fn encode_file(
             ArchiveError::new(ArchiveErrorKind::ArithmeticOverflow, "remaining payload")
         })?;
         let original_len = remaining.min(u64::from(chunk_len)) as u32;
-        let chunk = read_source_chunk(&mut source, original_len as usize)?;
+        let chunk = read_source_chunk(source, original_len as usize)?;
         let digest = blake3::hash(&chunk);
         let frame = encode_binary(&chunk, &codec_limits).map_err(|error| {
             ArchiveError::new(
@@ -802,7 +834,6 @@ pub fn encode_file(
                 format!("could not encode chunk {ordinal}: {error}"),
             )
         })?;
-        temp_file.write_all(&frame).map_err(io_error)?;
         let encoded_len = u32::try_from(frame.len()).map_err(|_| {
             ArchiveError::new(ArchiveErrorKind::ArithmeticOverflow, "encoded block length")
         })?;
@@ -825,10 +856,11 @@ pub fn encode_file(
             .ok_or_else(|| {
                 ArchiveError::new(ArchiveErrorKind::ArithmeticOverflow, "block offset")
             })?;
+        check_size(block_offset)?;
+        target.write_all(&frame).map_err(io_error)?;
     }
     let mut extra = [0u8; 1];
     if source.read(&mut extra).map_err(io_error)? != 0 {
-        let _ = std::fs::remove_file(&temp);
         return Err(ArchiveError::new(
             ArchiveErrorKind::SourceChanged,
             "source grew while it was being encoded",
@@ -836,18 +868,6 @@ pub fn encode_file(
     }
 
     let manifest_offset = block_offset;
-    let manifest_len = u64::from(chunk_count)
-        .checked_mul(MANIFEST_ENTRY_LEN)
-        .ok_or_else(|| {
-            ArchiveError::new(ArchiveErrorKind::ArithmeticOverflow, "manifest length")
-        })?;
-    if manifest_len > limits.max_manifest_bytes {
-        let _ = std::fs::remove_file(&temp);
-        return Err(ArchiveError::new(
-            ArchiveErrorKind::ManifestTooLarge,
-            "manifest exceeds resource limits",
-        ));
-    }
     let mut manifest = Vec::new();
     manifest.try_reserve(manifest_len as usize).map_err(|_| {
         ArchiveError::new(
@@ -858,7 +878,7 @@ pub fn encode_file(
     for entry in &entries {
         manifest.extend_from_slice(&write_manifest_entry(entry));
     }
-    temp_file.write_all(&manifest).map_err(io_error)?;
+    target.write_all(&manifest).map_err(io_error)?;
 
     let mut integrity = blake3::Hasher::new();
     integrity.update(&write_header(&header));
@@ -871,21 +891,11 @@ pub fn encode_file(
     write_u64(&mut footer, 8, manifest_offset);
     write_u64(&mut footer, 16, manifest_len);
     footer[24..56].copy_from_slice(integrity.finalize().as_bytes());
-    temp_file.write_all(&footer).map_err(io_error)?;
+    target.write_all(&footer).map_err(io_error)?;
 
-    temp_file.flush().map_err(io_error)?;
-    temp_file.sync_all().map_err(io_error)?;
-    let archive_len = temp_file.metadata().map_err(io_error)?.len();
-    if archive_len > limits.max_archive_bytes
-        || footer_offset.saturating_add(FOOTER_LEN) != archive_len
-    {
-        let _ = std::fs::remove_file(&temp);
-        return Err(ArchiveError::new(
-            ArchiveErrorKind::FileTooLarge,
-            "final archive size exceeds resource limits",
-        ));
-    }
-    publish_new(&temp, output)?;
+    let archive_len = footer_offset
+        .checked_add(FOOTER_LEN)
+        .ok_or_else(|| ArchiveError::new(ArchiveErrorKind::ArithmeticOverflow, "archive size"))?;
     Ok(VerificationReport {
         archive_len,
         payload_len,
@@ -1017,7 +1027,7 @@ pub fn decode_all(path: &Path, limits: &ArchiveLimits) -> Result<Vec<u8>, Archiv
 }
 
 fn decode_one(
-    file: &mut File,
+    file: &mut (impl Read + Seek),
     metadata: &ArchiveMetadata,
     ordinal: u32,
 ) -> Result<Vec<u8>, ArchiveError> {
@@ -1049,7 +1059,7 @@ fn decode_one(
 }
 
 fn decode_all_into(
-    file: &mut File,
+    file: &mut (impl Read + Seek),
     metadata: &ArchiveMetadata,
     limits: &ArchiveLimits,
     mut sink: Option<&mut dyn Write>,
@@ -1061,7 +1071,7 @@ fn decode_all_into(
         ));
     }
     let mut payload = Vec::new();
-    if metadata.header.payload_len > 0 {
+    if sink.is_none() && metadata.header.payload_len > 0 {
         payload
             .try_reserve(metadata.header.payload_len as usize)
             .map_err(|_| {

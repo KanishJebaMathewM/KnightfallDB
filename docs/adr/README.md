@@ -22,3 +22,9 @@ The following proposals require the listed validation before stability commitmen
 - [Codec compatibility readiness](0018-codec-compatibility-readiness.md)
 
 - [Secure archive profiles](0019-secure-archive-profiles.md)
+
+## Phase 2C decisions
+
+- [ADR 20 / redb and immutable catalog versions](0020-redb-catalog.md)
+- [ADR 21 / Immutable object identity and filesystem publication](0021-filesystem-receipts.md)
+- [ADR 22 / Idempotent publication and conservative recovery](0022-publication-retry.md)

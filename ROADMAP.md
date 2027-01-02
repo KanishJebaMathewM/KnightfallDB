@@ -23,3 +23,7 @@ Every phase depends on the previous phase unless stated otherwise. A phase is co
 | 10 Hardening | Fuzz, load and durability testing, cross-platform CI, security review, compatibility and operations | Verified backup restore, independent format compatibility, threat-model review and reproducible benchmarks before release. |
 
 See the [issue plan](docs/development/backlog.md) for reviewable work and [benchmarks](docs/benchmarks/methodology.md) for the experiment protocol.
+
+## Phase 2C and Phase 2D boundary
+
+The Phase 2C draft adds verified immutable storage receipts, redb compare-and-set publication, retained histories and local CLI workflows. Phase 2D starts after review and merge. It adds process-kill and physical durability evidence, transactional reachability and verified garbage collection, and expands stage-resolved benchmark coverage. [Implemented storage contract](docs/specifications/storage.md)

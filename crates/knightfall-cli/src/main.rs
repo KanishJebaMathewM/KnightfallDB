@@ -2,6 +2,7 @@ use std::{env, ffi::OsStr, process::ExitCode};
 
 mod archive;
 mod block;
+mod store;
 
 const USAGE: &str = "Usage: knightfall [status | --version | --help]
        knightfall encode-block INPUT --output FRAME
@@ -11,7 +12,8 @@ const USAGE: &str = "Usage: knightfall [status | --version | --help]
        knightfall archive decode INPUT_KFDB OUTPUT [--key-file KEY]
        knightfall archive inspect INPUT_KFDB [--key-file KEY]
        knightfall archive verify INPUT_KFDB [--key-file KEY]
-       knightfall archive keygen KEY";
+       knightfall archive keygen KEY
+       knightfall store --help";
 
 fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
@@ -37,12 +39,14 @@ fn main() -> ExitCode {
             return report(block::inspect(input, size));
         }
         [cmd, flags @ ..] if *cmd == "archive" => return report(archive::run(flags)),
+        [cmd, flags @ ..] if *cmd == "store" => return report(store::run(flags)),
         _ => {
             let known = [
                 "encode-block",
                 "decode-block",
                 "inspect-block",
                 "archive",
+                "store",
                 "status",
                 "--version",
                 "--help",

@@ -1,11 +1,16 @@
-# Storage benchmarks
+# Persistent storage benchmarks
 
-**Status** — Planned · Phase 2 onward
+Run the release example with a local, access-restricted temporary directory on the filesystem being measured.
 
-Measures durable writes, manifest publication, reads and recovery on supported providers.
+```sh
+cargo run --release --locked -p knightfall-catalog --example storage_benchmark
+cargo run --release --locked -p knightfall-catalog --example storage_benchmark -- --full 3
+cargo build --release --locked -p knightfall-cli
+python benchmarks/storage/acceptance.py target/release/knightfall
+```
 
-- **Planned dependencies** — Filesystem provider or another conforming adapter, catalog and fixture data.
-- **Interface** — Cold and warm read timings, commit latency and recovery measurements.
-- **Verification** — Record durability settings and verify all bytes and manifests after the run.
+The quick mode measures 96 B, 1 KiB, 64 KiB, and 256 KiB. The full mode adds 1 MiB and 10 MiB. The optional repeat count publishes successive versions of each resource. Each profile runs against deterministic compressible records and xorshift-generated high-entropy bytes. All reads compare original and recovered bytes. CSV reports wall-clock latency, verified persistence, redb write transactions, snapshot lookup, original and retained frame bytes and the redb file length. The application-level timings include production sync calls. Encode includes archive transforms and sequential scratch writes. Persist includes verification reads and manifest/receipt materialization. Lookup includes manifest parsing. Frame and catalog byte lengths are logical file lengths.
 
-[Design reference](../../docs/operations/self-hosting.md) · [Related contract](../../docs/benchmarks/methodology.md)
+The process acceptance script uses separate CLI processes, generated local keys, a synthetic 10 MiB compressible payload and a deterministic 256 KiB high-entropy replacement. It verifies current and previous outputs using SHA-256. The catalog integration suite injects commit failure and checks visibility through a reopen. [Stored publication tests](../../crates/knightfall-catalog/tests/publication.rs)
+
+For detailed compression, encryption and chess transform costs, run the existing [archive stage benchmark](../codec/archive-profiles.md). The storage harness reports actual engine timings and file lengths. Host working set, physical block allocation and power-cut recovery require separate collection.

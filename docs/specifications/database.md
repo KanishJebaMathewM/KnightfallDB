@@ -29,3 +29,7 @@ Delete records with tombstones and release physical data only after retention, l
 Bind a DataFusion session to one project and snapshot, exposing only authorized tables and columns through custom Arrow table providers. Accept a single read-only SELECT with filters, projections and limits first. Add allowlisted aggregates and joins after memory and correctness tests. Reject DDL, mutation, external table creation, arbitrary providers, file/URL readers, and unreviewed functions. Verify prepared parameter types and safe casts. Authorization predicates must be applied independently of user predicates.
 
 Use index and pruning hints only for filters they reproduce with identical null/collation semantics. Report inexact pushdown and reapply residual filters in execution. Projection trims Arrow materialization even when decoding requires a whole row. Execute against bounded batches, deadline, spill limits, result rows and encoded work. Cancel when the connection closes or when an authorized cancellation reaches the query. Prove snapshot visibility across scans and joins. See [DataFusion SQL reference](https://datafusion.apache.org/user-guide/sql/index.html) for upstream capabilities and [REST contract](../api/rest.md) for the public subset.
+
+## Local storage foundation
+
+The [Phase 2C catalog](storage.md) implements resource heads, expected-head publication, immutable versions and read snapshots. The typed schema, SQL, and mutation contracts in this proposal remain later phases.
