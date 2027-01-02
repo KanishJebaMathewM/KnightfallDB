@@ -13,6 +13,8 @@ use knightfall_format::{
 };
 use knightfall_storage::{Checkpoint, Durability, Faults, Id, NoFaults};
 
+use redb::ReadableTable;
+
 type Store = Catalog<Filesystem>;
 
 fn mode() -> Durability {

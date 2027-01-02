@@ -4,7 +4,7 @@ use std::{
     path::Path,
 };
 
-use chacha20poly1305::{KeyInit, Tag, XChaCha20Poly1305, XNonce, aead::AeadInOut};
+use chacha20poly1305::{KeyInit, Tag, XChaCha20Poly1305, XNonce, aead::AeadInPlace};
 use zeroize::Zeroizing;
 use zstd::zstd_safe::CParameter;
 
@@ -92,7 +92,7 @@ impl Keys {
             .map_err(|_| failure(Kind::AllocationFailed, "chunk tag"))?;
         let tag = self
             .cipher
-            .encrypt_inout_detached(&XNonce::from(*nonce), aad, bytes.as_mut_slice().into())
+            .encrypt_in_place_detached(XNonce::from_slice(nonce), aad, bytes)
             .map_err(|_| failure(Kind::Authentication, "chunk encryption failed"))?;
         bytes.extend_from_slice(&tag);
         Ok(())
@@ -105,14 +105,11 @@ impl Keys {
             .ok_or_else(|| failure(Kind::Authentication, "missing chunk tag"))?;
         let (ciphertext, tag) = bytes.split_at_mut(split);
         self.cipher
-            .decrypt_inout_detached(
-                &XNonce::from(*nonce),
+            .decrypt_in_place_detached(
+                XNonce::from_slice(nonce),
                 aad,
-                ciphertext.into(),
-                &Tag::from(
-                    <[u8; TAG_LEN]>::try_from(&*tag)
-                        .map_err(|_| failure(Kind::Authentication, "invalid chunk tag length"))?,
-                ),
+                ciphertext,
+                Tag::from_slice(tag),
             )
             .map_err(|_| failure(Kind::Authentication, "chunk authentication failed"))?;
         bytes.truncate(split);
@@ -186,7 +183,7 @@ mod tests {
         let mut text = b"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.".to_vec();
         let cipher = XChaCha20Poly1305::new((&key).into());
         let tag = cipher
-            .encrypt_inout_detached(&XNonce::from(nonce), &aad, text.as_mut_slice().into())
+            .encrypt_in_place_detached(XNonce::from_slice(&nonce), &aad, &mut text)
             .unwrap();
         assert_eq!(
             text.iter()
